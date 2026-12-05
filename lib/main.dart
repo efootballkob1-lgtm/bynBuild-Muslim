@@ -15,7 +15,9 @@ late Store store;
 
 class Sounds {
   static final _tick = AudioPlayer();
-  static final _chime = AudioPlayer();
+  static final _done = AudioPlayer();
+  static final _sec = AudioPlayer();
+  static int _i = 0;
 
   static Future<void> init() async {
     try {
@@ -27,12 +29,19 @@ class Sounds {
 
   static Future<void> play(bool strong) async {
     try {
-      final p = strong ? _chime : _tick;
+      final p = strong ? _done : _tick;
       await p.stop();
-      await p.play(AssetSource(strong ? 'sounds/chime.wav' : 'sounds/tick.wav'));
+      await p.play(AssetSource(strong ? 'sounds/done.wav' : 'sounds/tap_${_i++ % 3}.wav'));
     } catch (_) {
       SystemSound.play(SystemSoundType.click);
     }
+  }
+
+  static Future<void> section(String id) async {
+    try {
+      await _sec.stop();
+      await _sec.play(AssetSource('sounds/sec_$id.wav'));
+    } catch (_) {}
   }
 }
 
@@ -141,7 +150,7 @@ class App extends StatelessWidget {
         colorScheme: scheme,
         scaffoldBackgroundColor: navy,
         appBarTheme: const AppBarTheme(backgroundColor: navy, foregroundColor: gold, centerTitle: true),
-        cardTheme: CardTheme(
+        cardTheme: CardThemeData(
           color: navy2,
           elevation: 0,
           shape: RoundedRectangleBorder(
@@ -185,8 +194,10 @@ class StarPainter extends CustomPainter {
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
-  void _open(BuildContext c, Widget w) =>
-      Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
+  void _open(BuildContext c, Widget w, String id) {
+    if (store.sound) Sounds.section(id);
+    Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -205,10 +216,10 @@ class HomePage extends StatelessWidget {
               icon: s.icon,
               title: s.title,
               sub: '${store.doneCount(s)}/${s.items.length}',
-              onTap: () => _open(context, SectionPage(section: s)),
+              onTap: () => _open(context, SectionPage(section: s), s.id),
             ),
-          _Tile(icon: Icons.touch_app, title: 'السبحة', sub: 'عدّاد التسبيح', onTap: () => _open(context, const TasbihPage())),
-          _Tile(icon: Icons.favorite, title: 'المفضلة', sub: '${store.favs.length}', onTap: () => _open(context, const FavsPage())),
+          _Tile(icon: Icons.touch_app, title: 'السبحة', sub: 'عدّاد التسبيح', onTap: () => _open(context, const TasbihPage(), 'tasbih')),
+          _Tile(icon: Icons.favorite, title: 'المفضلة', sub: '${store.favs.length}', onTap: () => _open(context, const FavsPage(), 'favs')),
         ];
         return Scaffold(
           body: SafeArea(
@@ -620,3 +631,5 @@ class _TasbihPageState extends State<TasbihPage> {
     );
   }
 }
+
+
