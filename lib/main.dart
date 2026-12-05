@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data.dart';
@@ -11,6 +12,29 @@ const blue = Color(0xFF3B82F6);
 const gold = Color(0xFFD4AF37);
 
 late Store store;
+
+class Sounds {
+  static final _tick = AudioPlayer();
+  static final _chime = AudioPlayer();
+
+  static Future<void> init() async {
+    try {
+      await AudioPlayer.global.setAudioContext(
+          AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
+      await _tick.setPlayerMode(PlayerMode.lowLatency);
+    } catch (_) {}
+  }
+
+  static Future<void> play(bool strong) async {
+    try {
+      final p = strong ? _chime : _tick;
+      await p.stop();
+      await p.play(AssetSource(strong ? 'sounds/chime.wav' : 'sounds/tick.wav'));
+    } catch (_) {
+      SystemSound.play(SystemSoundType.click);
+    }
+  }
+}
 
 String _today() {
   final n = DateTime.now();
@@ -31,7 +55,7 @@ class Store extends ChangeNotifier {
 
   void toggleSound() {
     p.setBool('sound', !sound);
-    if (sound) SystemSound.play(SystemSoundType.click);
+    if (sound) Sounds.play(false);
     notifyListeners();
   }
 
@@ -42,7 +66,7 @@ class Store extends ChangeNotifier {
   }
 
   void feedback({bool strong = false}) {
-    if (sound) SystemSound.play(SystemSoundType.click);
+    if (sound) Sounds.play(strong);
     if (haptic) {
       strong ? HapticFeedback.heavyImpact() : HapticFeedback.selectionClick();
     }
@@ -88,6 +112,7 @@ class Store extends ChangeNotifier {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Sounds.init();
   store = Store(await SharedPreferences.getInstance());
   runApp(const App());
 }
