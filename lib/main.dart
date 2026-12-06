@@ -1,20 +1,15 @@
-import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'data.dart';
 import 'hijri.dart';
-import 'academy.dart';
-import 'settings.dart';
 
 const navy = Color(0xFF0B1730);
 const navy2 = Color(0xFF12254A);
 const blue = Color(0xFF3B82F6);
 const gold = Color(0xFFD4AF37);
-const green = Color(0xFF2FBF7A);
 
 late Store store;
 
@@ -50,24 +45,19 @@ class Sounds {
   }
 }
 
-String todayKey() {
+String _today() {
   final n = DateTime.now();
   return '${n.year}-${n.month}-${n.day}';
 }
 
 class Store extends ChangeNotifier {
   Store(this.p) {
-    final keep = 'c|${todayKey()}|';
-    final keepT = 'tk|${todayKey()}|';
+    final keep = 'c|${_today()}|';
     for (final k in p.getKeys().toList()) {
-      if ((k.startsWith('c|') && !k.startsWith(keep)) || (k.startsWith('tk|') && !k.startsWith(keepT))) {
-        p.remove(k);
-      }
+      if (k.startsWith('c|') && !k.startsWith(keep)) p.remove(k);
     }
   }
   final SharedPreferences p;
-
-  void refresh() => notifyListeners();
 
   bool get sound => p.getBool('sound') ?? true;
   bool get haptic => p.getBool('haptic') ?? true;
@@ -91,7 +81,7 @@ class Store extends ChangeNotifier {
     }
   }
 
-  String _k(String s, String i) => 'c|${todayKey()}|$s|$i';
+  String _k(String s, String i) => 'c|${_today()}|$s|$i';
   int count(String s, String i) => p.getInt(_k(s, i)) ?? 0;
   int doneCount(Section s) => s.items.where((d) => count(s.id, d.id) >= d.target).length;
 
@@ -201,33 +191,12 @@ class StarPainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter old) => false;
 }
 
-class _TileData {
-  final IconData icon;
-  final String title, sub;
-  final VoidCallback onTap;
-  const _TileData(this.icon, this.title, this.sub, this.onTap);
-}
-
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   void _open(BuildContext c, Widget w, String id) {
     if (store.sound) Sounds.section(id);
     Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
-  }
-
-  Widget _basic(BuildContext c, IconData icon, String title, String sub, String topic, Widget page) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(backgroundColor: const Color(0xFF1B3566), child: Icon(icon, color: gold)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        subtitle: Text(sub),
-        trailing: levelChip(topic),
-        onTap: () => _open(c, page, 'academy'),
-      ),
-    );
   }
 
   @override
@@ -241,16 +210,16 @@ class HomePage extends StatelessWidget {
       builder: (context, _) {
         final done = sections.fold<int>(0, (a, s) => a + store.doneCount(s));
         final total = sections.fold<int>(0, (a, s) => a + s.items.length);
-        final tiles = <_TileData>[
+        final tiles = <Widget>[
           for (final s in sections)
-            _TileData(s.icon, s.title, '${store.doneCount(s)}/${s.items.length}',
-                () => _open(context, SectionPage(section: s), s.id)),
-          _TileData(Icons.school, 'أكاديمية المؤمن', 'تعلّم واختبر',
-              () => _open(context, const AcademyPage(), 'academy')),
-          _TileData(Icons.touch_app, 'السبحة', 'عدّاد التسبيح',
-              () => _open(context, const TasbihPage(), 'tasbih')),
-          _TileData(Icons.favorite, 'المفضلة', '${store.favs.length}',
-              () => _open(context, const FavsPage(), 'favs')),
+            _Tile(
+              icon: s.icon,
+              title: s.title,
+              sub: '${store.doneCount(s)}/${s.items.length}',
+              onTap: () => _open(context, SectionPage(section: s), s.id),
+            ),
+          _Tile(icon: Icons.touch_app, title: 'السبحة', sub: 'عدّاد التسبيح', onTap: () => _open(context, const TasbihPage(), 'tasbih')),
+          _Tile(icon: Icons.favorite, title: 'المفضلة', sub: '${store.favs.length}', onTap: () => _open(context, const FavsPage(), 'favs')),
         ];
         return Scaffold(
           body: SafeArea(
@@ -281,10 +250,12 @@ class HomePage extends StatelessWidget {
                                       style: TextStyle(color: gold, fontSize: 30, fontWeight: FontWeight.bold)),
                                 ),
                                 IconButton(
-                                  tooltip: 'الإعدادات',
-                                  onPressed: () => Navigator.of(context)
-                                      .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
-                                  icon: const Icon(Icons.settings, color: gold),
+                                  onPressed: store.toggleSound,
+                                  icon: Icon(store.sound ? Icons.volume_up : Icons.volume_off, color: gold),
+                                ),
+                                IconButton(
+                                  onPressed: store.toggleHaptic,
+                                  icon: Icon(store.haptic ? Icons.vibration : Icons.smartphone, color: gold),
                                 ),
                               ],
                             ),
@@ -312,23 +283,16 @@ class HomePage extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                _Strip(tiles: tiles),
-                const SizedBox(height: 20),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('الأساسيات', style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 14),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 12,
+                  crossAxisSpacing: 12,
+                  childAspectRatio: 1.25,
+                  children: tiles,
                 ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 2, 4, 6),
-                  child: Text('ابدأ بهذه الأسس ثم تدرّج', style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 13)),
-                ),
-                _basic(context, Icons.looks_one, 'حفظ أصول الدين', 'الأصول الخمسة', 'usul',
-                    const LearnPage(topic: 'usul', title: 'أصول الدين الخمسة')),
-                _basic(context, Icons.looks_two, 'حفظ فروع الدين', 'الفروع العشرة', 'furu',
-                    const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
-                _basic(context, Icons.groups, 'الأئمة الاثنا عشر', 'الأسماء والترتيب', 'imams', const ImamsPage()),
-                _basic(context, Icons.mosque, 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
               ],
             ),
           ),
@@ -338,127 +302,31 @@ class HomePage extends StatelessWidget {
   }
 }
 
-class _Strip extends StatefulWidget {
-  const _Strip({required this.tiles});
-  final List<_TileData> tiles;
-  @override
-  State<_Strip> createState() => _StripState();
-}
-
-class _StripState extends State<_Strip> with SingleTickerProviderStateMixin {
-  final ScrollController _sc = ScrollController();
-  late final Ticker _ticker;
-  Duration _last = Duration.zero;
-  bool _hold = false;
-  Timer? _resume;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker((e) {
-      final dt = (e - _last).inMicroseconds / 1e6;
-      _last = e;
-      if (_hold || !_sc.hasClients) return;
-      _sc.jumpTo(_sc.offset + 36 * dt);
-    })..start();
-  }
-
-  @override
-  void dispose() {
-    _resume?.cancel();
-    _ticker.dispose();
-    _sc.dispose();
-    super.dispose();
-  }
-
-  void _down() {
-    _resume?.cancel();
-    _hold = true;
-  }
-
-  void _up() {
-    _resume?.cancel();
-    _resume = Timer(const Duration(milliseconds: 1500), () => _hold = false);
-  }
+class _Tile extends StatelessWidget {
+  const _Tile({required this.icon, required this.title, required this.sub, required this.onTap});
+  final IconData icon;
+  final String title, sub;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final n = widget.tiles.length;
-    return Container(
-      height: 176,
+    return Card(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.04),
-        borderRadius: BorderRadius.circular(32),
-        border: Border.all(color: gold.withOpacity(0.2)),
-      ),
-      // اتجاه LTR هنا حتى تتحرك المربعات من اليمين إلى اليسار وتظهر من اليمين دائمًا
-      child: Directionality(
-        textDirection: TextDirection.ltr,
-        child: Listener(
-          onPointerDown: (_) => _down(),
-          onPointerUp: (_) => _up(),
-          onPointerCancel: (_) => _up(),
-          child: ListView.builder(
-            controller: _sc,
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 27),
-            itemBuilder: (context, i) => Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: _SquareTile(data: widget.tiles[i % n]),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SquareTile extends StatelessWidget {
-  const _SquareTile({required this.data});
-  final _TileData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 122,
-      height: 122,
-      child: Material(
-        color: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
-            gradient: const LinearGradient(
-              colors: [Color(0xFF1B3566), navy2],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-            ),
-            border: Border.all(color: gold.withOpacity(0.35)),
-            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.3), blurRadius: 10, offset: const Offset(0, 4))],
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(28),
-            onTap: data.onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Directionality(
-                textDirection: TextDirection.rtl,
-                child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(data.icon, color: gold, size: 30),
-                  const SizedBox(height: 6),
-                  Text(data.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, height: 1.3)),
-                  const SizedBox(height: 2),
-                  Text(data.sub, style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 11)),
-                ],
-              ),
-              ),
-            ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: gold, size: 32),
+              const SizedBox(height: 8),
+              Text(title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              const SizedBox(height: 2),
+              Text(sub, style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 12)),
+            ],
           ),
         ),
       ),
@@ -551,7 +419,7 @@ class DhikrCard extends StatelessWidget {
     final single = d.target == 1;
     final fav = store.isFav(sectionId, d.id);
     return Card(
-      color: done ? const Color(0xFF123B2E) : null,
+      color: done ? const Color(0xFF1B3566) : null,
       margin: const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -587,7 +455,7 @@ class DhikrCard extends StatelessWidget {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(done ? Icons.check_circle : Icons.touch_app, color: done ? green : gold, size: 22),
+                  Icon(done ? Icons.check_circle : Icons.touch_app, color: gold, size: 22),
                   const SizedBox(width: 8),
                   Text(single ? (done ? 'تمّ' : 'اضغط عند الإتمام') : '$c / ${d.target}',
                       style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
@@ -601,7 +469,7 @@ class DhikrCard extends StatelessWidget {
                     value: (c / d.target).clamp(0.0, 1.0),
                     minHeight: 6,
                     backgroundColor: Colors.white12,
-                    color: done ? green : gold,
+                    color: gold,
                   ),
                 ),
               ],

@@ -26,7 +26,6 @@ jobs:
           flutter create --platforms=android --project-name azkar_app --org com.azkar.app .
           rm -rf test analysis_options.yaml lib
           cp -r /tmp/src/lib . && cp /tmp/src/pubspec.yaml .
-          cp -r icon/res/. android/app/src/main/res/
           sed -i 's/android:label="[^"]*"/android:label="زاد المؤمن"/' android/app/src/main/AndroidManifest.xml
 
       - run: flutter pub get
