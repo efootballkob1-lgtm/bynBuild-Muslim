@@ -14,6 +14,7 @@ import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
 import 'math.dart';
+import 'prayer.dart';
 import 'notify.dart';
 
 const navy = Color(0xFF0B1730);
@@ -318,6 +319,20 @@ class HomePage extends StatelessWidget {
     );
   }
 
+  Widget _study(BuildContext c, Object icon, String title, String sub, Widget page, String sound) {
+    return Card(
+      margin: const EdgeInsets.symmetric(vertical: 5),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: CircleAvatar(backgroundColor: const Color(0xFF1B3566), child: appIcon(icon, gold, 24)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        subtitle: Text(sub),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: () => _open(c, page, sound),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -335,10 +350,8 @@ class HomePage extends StatelessWidget {
           _TileData(Icons.auto_stories, 'مكتبة الأدعية والأحاديث',
               '${store.doneCount(lib1) + store.doneCount(lib2)}/${lib1.items.length + lib2.items.length}',
               () => _open(context, const LibraryPage(), 'library')),
-          _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل',
-              () => _open(context, const MyTasksPage(), 'mytasks')),
-          _TileData(Icons.functions, 'الرياضيات', 'جمع وطرح وضرب وقسمة',
-              () => _open(context, const MathPage(), 'math')),
+          _TileData(Icons.mosque, 'أوقات الصلاة', 'الفجر والغروب ومنتصف الليل',
+              () => _open(context, const PrayerTimesPage(), 'prayer')),
           _TileData(Icons.school, 'أكاديمية المؤمن', 'تعلّم واختبر',
               () => _open(context, const AcademyPage(), 'academy')),
           _TileData('beads', 'السبحة', 'عدّاد التسبيح',
@@ -419,6 +432,17 @@ class HomePage extends StatelessWidget {
                     const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
                 _basic(context, Icons.stars, 'الأئمة الاثنا عشر', 'الأسماء والترتيب', 'imams', const ImamsPage()),
                 _basic(context, 'rug', 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
+                const SizedBox(height: 14),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 4),
+                  child: Text('الدراسة والتعلم', style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(4, 2, 4, 6),
+                  child: Text('الرياضيات والمهام، وعلوم أخرى تُضاف لاحقًا', style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 13)),
+                ),
+                _study(context, Icons.functions, 'الرياضيات', 'جمع وطرح وضرب وقسمة', const MathPage(), 'math'),
+                _study(context, Icons.task_alt, 'المهام اليومية', 'دراسة وعمل وبيت', const MyTasksPage(), 'mytasks'),
               ],
             ),
           ),
