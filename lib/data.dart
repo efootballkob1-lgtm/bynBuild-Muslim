@@ -9,7 +9,7 @@ class Dhikr {
 
 class Section {
   final String id, title, subtitle;
-  final IconData icon;
+  final Object icon;
   final List<Dhikr> items;
   const Section(this.id, this.title, this.subtitle, this.icon, this.items);
 }
@@ -52,7 +52,7 @@ const _istighfar = Dhikr('istighfar', 'أَسْتَغْفِرُ اللَّهَ �
 const _fiqhNote = 'الحكم: مستحب. للتفاصيل الفقهية راجع رسالة المرجع (السيد السيستاني دام ظله)';
 
 final List<Section> sections = [
-  Section('before', 'قبل الصلاة', 'الوضوء والأذان والإقامة والاستعداد', Icons.water_drop, [
+  Section('before', 'أعمال ما قبل الصلاة', 'الوضوء والأذان والإقامة والاستعداد', Icons.water_drop, [
     const Dhikr('wudu',
         'أَشْهَدُ أَنْ لَا إِلَٰهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ، اللَّهُمَّ اجْعَلْنِي مِنَ التَّوَّابِينَ وَاجْعَلْنِي مِنَ الْمُتَطَهِّرِينَ، وَالْحَمْدُ لِلَّهِ رَبِّ الْعَالَمِينَ',
         1,
@@ -77,7 +77,7 @@ final List<Section> sections = [
         note: _fiqhNote),
     _salawat,
   ]),
-  Section('after', 'بعد الصلاة', 'التعقيبات وتسبيح الزهراء عليها السلام', Icons.self_improvement, [
+  Section('after', 'أعمال ما بعد الصلاة', 'التعقيبات وتسبيح الزهراء والسنن', 'rug', [
     const Dhikr('takbir', 'اللَّهُ أَكْبَرُ', 3,
         note: 'بعد التسليم، رافعًا يديك في كل تكبيرة. $_fiqhNote',
         source: 'مفاتيح الجنان — تعقيبات الصلاة',
@@ -104,7 +104,7 @@ final List<Section> sections = [
         meaning: 'شكر لله تعالى على نعمة التوفيق لأداء الصلاة.'),
     _istighfar,
   ]),
-  Section('sleep', 'قبل النوم', 'ما تقرؤه قبل أن تنام', Icons.bedtime, [
+  Section('sleep', 'أعمال ما قبل النوم', 'سور وأذكار قبل أن تنام', Icons.bedtime, [
     const Dhikr('tahara', 'النوم على طهارة (الوضوء قبل النوم)', 1, note: _fiqhNote),
     _takathur,
     const Dhikr('ikhlas3', '${_bism}\nقُلْ هُوَ اللَّهُ أَحَدٌ ۝ اللَّهُ الصَّمَدُ ۝ لَمْ يَلِدْ وَلَمْ يُولَدْ ۝ وَلَمْ يَكُن لَّهُ كُفُوًا أَحَدٌ',
@@ -124,7 +124,7 @@ final List<Section> sections = [
         meaning: 'لا تحوّل من حال إلى حال ولا قدرة إلا بالله.'),
     _istighfar,
   ]),
-  Section('duas', 'مكتبة الأدعية', 'أدعية مأثورة عن أهل البيت عليهم السلام', Icons.menu_book, [
+  Section('duas', 'الأدعية', 'أدعية مأثورة عن أهل البيت عليهم السلام', Icons.auto_stories, [
     const Dhikr('imam',
         'اللَّهُمَّ كُنْ لِوَلِيِّكَ الْحُجَّةِ بْنِ الْحَسَنِ صَلَوَاتُكَ عَلَيْهِ وَعَلَى آبَائِهِ، فِي هَذِهِ السَّاعَةِ وَفِي كُلِّ سَاعَةٍ، وَلِيًّا وَحَافِظًا وَقَائِدًا وَنَاصِرًا وَدَلِيلًا وَعَيْنًا، حَتَّى تُسْكِنَهُ أَرْضَكَ طَوْعًا وَتُمَتِّعَهُ فِيهَا طَوِيلًا',
         1,
@@ -139,7 +139,7 @@ final List<Section> sections = [
         note: 'هذا مقطع من الدعاء وليس كاملًا',
         meaning: 'شكوى إلى الله من شدة البلاء وطلب للفرج بحق محمد وآله عليهم السلام.'),
   ]),
-  Section('week', 'أعمال الأسبوع', 'أعمال يوم الجمعة وليلتها', Icons.calendar_month, [
+  Section('week', 'أعمال يوم الجمعة', 'الغسل والصلاة على محمد وآله والزيارة', Icons.groups, [
     const Dhikr('ghusl', 'غسل الجمعة', 1,
         note: 'مستحب مؤكد، ووقته من طلوع الفجر إلى الزوال. $_fiqhNote'),
     const Dhikr('nail', 'تقليم الأظافر والتطيّب ولبس النظيف', 1, note: _fiqhNote),
@@ -153,7 +153,7 @@ final List<Section> sections = [
         source: 'مفاتيح الجنان — أعمال يوم الجمعة'),
     const Dhikr('sadaqa', 'الصدقة والدعاء لإمام الزمان عجّل الله فرجه', 1, note: _fiqhNote),
   ]),
-  Section('hadith', 'مكتبة الأحاديث', 'روايات وحِكَم مع بيان المصدر', Icons.library_books, [
+  Section('hadith', 'الأحاديث', 'روايات وحِكَم مع بيان المصدر', Icons.format_quote, [
     const Dhikr('nahj81', 'قِيمَةُ كُلِّ امْرِئٍ مَا يُحْسِنُهُ.',
         1,
         narrator: 'أمير المؤمنين الإمام علي عليه السلام',

@@ -382,14 +382,14 @@ class AcademyPage extends StatelessWidget {
 
   void _go(BuildContext c, Widget w) => Navigator.of(c).push(MaterialPageRoute(builder: (_) => w));
 
-  Widget _card(BuildContext c, IconData icon, String title, String sub, String? topic, Widget page) {
+  Widget _card(BuildContext c, Object icon, String title, String sub, String? topic, Widget page) {
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 6),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: green.withOpacity(0.18),
-          child: Icon(icon, color: green),
+          child: appIcon(icon, green, 24),
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         subtitle: Text(sub),
@@ -420,9 +420,9 @@ class AcademyPage extends StatelessWidget {
                 const LearnPage(topic: 'usul', title: 'أصول الدين الخمسة')),
             _card(context, Icons.looks_two, 'فروع الدين العشرة', 'تعلّم ثم اختبر نفسك', 'furu',
                 const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
-            _card(context, Icons.groups, 'الأئمة الاثني عشر', 'الأسماء والترتيب والآباء', 'imams',
+            _card(context, Icons.stars, 'الأئمة الاثني عشر', 'الأسماء والترتيب والآباء', 'imams',
                 const ImamsPage()),
-            _card(context, Icons.mosque, 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
+            _card(context, 'rug', 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
             _card(context, Icons.checklist, 'المهام اليومية', 'قائمة تنجزها كل يوم', null, const TasksPage()),
             const Padding(
               padding: EdgeInsets.all(12),
@@ -576,6 +576,12 @@ class _QuizPageState extends State<QuizPage> {
 
   bool get passed => score >= passScore;
 
+  @override
+  void initState() {
+    super.initState();
+    Sounds.reveal();
+  }
+
   void _pick(int k) {
     if (picked != null) return;
     setState(() {
@@ -601,6 +607,7 @@ class _QuizPageState extends State<QuizPage> {
         i++;
         picked = null;
       });
+      Sounds.reveal();
     }
   }
 

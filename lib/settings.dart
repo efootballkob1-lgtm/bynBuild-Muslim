@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
 import 'version.dart';
+import 'onboarding.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -34,6 +35,18 @@ class SettingsPage extends StatelessWidget {
                     onChanged: (_) => store.toggleHaptic(),
                   ),
                 ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.help_outline, color: gold),
+                title: const Text('شرح التطبيق'),
+                subtitle: const Text('أعد عرض الشرح المختصر للأقسام والمستويات'),
+                onTap: () {
+                  Sounds.reveal();
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnboardingPage(replay: true)));
+                },
               ),
             ),
             const SizedBox(height: 12),

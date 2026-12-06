@@ -1,0 +1,192 @@
+import 'package:flutter/material.dart';
+import 'main.dart';
+import 'academy.dart';
+
+class _Row {
+  final Object icon;
+  final String title, text;
+  final Color color;
+  const _Row(this.icon, this.title, this.text, [this.color = gold]);
+}
+
+class _Slide {
+  final Object icon;
+  final String title, body;
+  final List<_Row> rows;
+  const _Slide(this.icon, this.title, this.body, [this.rows = const []]);
+}
+
+final _slides = <_Slide>[
+  const _Slide(Icons.auto_awesome, 'أهلًا بك في «زاد المؤمن»',
+      'رفيقك اليومي في العبادات والمستحبات. سنعرّفك بالتطبيق في دقيقة واحدة.'),
+  const _Slide(Icons.swipe, 'شريط الأقسام',
+      'في أعلى الصفحة الرئيسية شريط مربعات يتحرك من اليمين إلى اليسار. اضغط على أي مربع لتدخل القسم، ولمسه بإصبعك يوقفه لتمرّره بيدك.'),
+  const _Slide(Icons.view_carousel, 'أعمال الصلاة والنوم', 'اضغط على المربع المناسب:', [
+    _Row(Icons.water_drop, 'أعمال ما قبل الصلاة', 'الوضوء والأذان والإقامة'),
+    _Row('rug', 'أعمال ما بعد الصلاة', 'التعقيبات وتسبيح الزهراء والسنن'),
+    _Row(Icons.bedtime, 'أعمال ما قبل النوم', 'سور وأذكار قبل أن تنام'),
+  ]),
+  const _Slide(Icons.view_carousel, 'أذكار وجمعة ومكتبة', 'ومربعات أخرى في الشريط:', [
+    _Row(Icons.wb_twilight, 'أذكار الصباح والمساء', 'أذكار يومية يسيرة'),
+    _Row(Icons.groups, 'أعمال يوم الجمعة', 'الغسل والصلاة على محمد وآله والزيارة'),
+    _Row(Icons.auto_stories, 'مكتبة الأدعية والأحاديث', 'داخلها قسمان: الأدعية، والأحاديث'),
+  ]),
+  const _Slide(Icons.touch_app, 'السبحة والمفضلة والبطاقات', 'أدوات تلازمك أينما كنت:', [
+    _Row('beads', 'السبحة', 'عدّاد تسبيح بصوت هادئ، وفيه تسبيح الزهراء عليها السلام'),
+    _Row(Icons.favorite, 'المفضلة', 'اضغط ♡ على أي بطاقة لتحفظها'),
+    _Row(Icons.touch_app, 'البطاقات', 'اضغط على البطاقة للعدّ، ومطولًا لتصفيرها'),
+  ]),
+  const _Slide(Icons.looks_one, 'الأساسيات', 'تحت الشريط قسم «الأساسيات»: حفظ أصول الدين، وفروع الدين، والأئمة الاثني عشر، وكيفية الصلاة. ابدأ بها ثم تدرّج.'),
+  const _Slide(Icons.checklist, 'المهام اليومية',
+      'ادخل مربع «أكاديمية المؤمن» في الشريط، ثم اختر «المهام اليومية»، وعلّم ما أنجزته اليوم. تُصفَّر تلقائيًا كل يوم.'),
+  _Slide(Icons.emoji_events, 'مستويات الاختبار',
+      'لكل درس 5 مراحل بصعوبة متدرجة. اجتز المرحلة بـ 4 إجابات صحيحة من 5 لتنال المستوى التالي. تبدأ «مبتدئًا».', [
+    for (var i = 1; i <= 5; i++)
+      _Row(rankIcons[i], '${ranks[i]} — المرحلة $i',
+          ['أسئلة سهلة', 'أسئلة متوسطة', 'أسئلة صعبة', 'أسئلة صعبة جدًا', 'أسئلة الخبراء'][i - 1], rankColors[i]),
+  ]),
+  const _Slide(Icons.settings, 'الإعدادات',
+      'من أيقونة الترس في أعلى الصفحة: تشغيل الأصوات والاهتزاز، ورقم الإصدار، وإعادة هذا الشرح متى شئت.'),
+];
+
+class OnboardingPage extends StatefulWidget {
+  const OnboardingPage({super.key, this.replay = false});
+  final bool replay;
+  @override
+  State<OnboardingPage> createState() => _OnboardingPageState();
+}
+
+class _OnboardingPageState extends State<OnboardingPage> {
+  int i = 0;
+
+  void _go(int d) {
+    Sounds.reveal();
+    setState(() => i += d);
+  }
+
+  void _finish() {
+    store.p.setBool('onboarded', true);
+    if (widget.replay) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
+    }
+  }
+
+  Widget _rowW(_Row r) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: r.color.withOpacity(0.15),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: r.color.withOpacity(0.6)),
+              ),
+              child: Center(child: appIcon(r.icon, r.color, 24)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.title, style: TextStyle(color: r.color, fontWeight: FontWeight.bold, fontSize: 15)),
+                  Text(r.text, style: const TextStyle(fontSize: 13, height: 1.5, color: Color(0xFFC9D6F2))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final s = _slides[i];
+    final last = i == _slides.length - 1;
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: TextButton(onPressed: _finish, child: const Text('تخطي')),
+              ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 450),
+                  transitionBuilder: (child, anim) => FadeTransition(
+                    opacity: anim,
+                    child: SlideTransition(
+                      position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(anim),
+                      child: child,
+                    ),
+                  ),
+                  child: SingleChildScrollView(
+                    key: ValueKey(i),
+                    child: Column(
+                      children: [
+                        const SizedBox(height: 12),
+                        Container(
+                          width: 96,
+                          height: 96,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: gold.withOpacity(0.12),
+                            border: Border.all(color: gold, width: 3),
+                          ),
+                          child: Center(child: appIcon(s.icon, gold, 46)),
+                        ),
+                        const SizedBox(height: 20),
+                        Text(s.title,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: gold, fontSize: 25, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 12),
+                        Text(s.body, textAlign: TextAlign.center, style: const TextStyle(fontSize: 16, height: 1.9)),
+                        const SizedBox(height: 14),
+                        for (final r in s.rows) _rowW(r),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var k = 0; k < _slides.length; k++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 250),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: k == i ? 22 : 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: k == i ? gold : Colors.white24,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  if (i > 0)
+                    OutlinedButton(onPressed: () => _go(-1), child: const Text('السابق')),
+                  const Spacer(),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                        backgroundColor: gold, foregroundColor: navy, padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12)),
+                    onPressed: last ? _finish : () => _go(1),
+                    child: Text(last ? 'ابدأ الآن' : 'التالي', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
