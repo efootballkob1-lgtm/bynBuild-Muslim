@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -222,7 +224,7 @@ class HomePage extends StatelessWidget {
         leading: CircleAvatar(backgroundColor: const Color(0xFF1B3566), child: Icon(icon, color: gold)),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
         subtitle: Text(sub),
-        trailing: levelChip(topic, plain: true),
+        trailing: levelChip(topic),
         onTap: () => _open(c, page, 'academy'),
       ),
     );
@@ -344,38 +346,68 @@ class _Strip extends StatefulWidget {
 }
 
 class _StripState extends State<_Strip> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(seconds: 6))..repeat();
+  final ScrollController _sc = ScrollController();
+  late final Ticker _ticker;
+  Duration _last = Duration.zero;
+  bool _hold = false;
+  Timer? _resume;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker((e) {
+      final dt = (e - _last).inMicroseconds / 1e6;
+      _last = e;
+      if (_hold || !_sc.hasClients) return;
+      _sc.jumpTo(_sc.offset + 36 * dt);
+    })..start();
+  }
 
   @override
   void dispose() {
-    _c.dispose();
+    _resume?.cancel();
+    _ticker.dispose();
+    _sc.dispose();
     super.dispose();
+  }
+
+  void _down() {
+    _resume?.cancel();
+    _hold = true;
+  }
+
+  void _up() {
+    _resume?.cancel();
+    _resume = Timer(const Duration(milliseconds: 1500), () => _hold = false);
   }
 
   @override
   Widget build(BuildContext context) {
+    final n = widget.tiles.length;
     return Container(
       height: 176,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white.withOpacity(0.04),
         borderRadius: BorderRadius.circular(32),
         border: Border.all(color: gold.withOpacity(0.2)),
       ),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 24),
-        itemCount: widget.tiles.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 12),
-        itemBuilder: (context, i) => AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) {
-            final t = _c.value * 2 * math.pi + i * 0.8;
-            return Transform.translate(
-              offset: Offset(0, math.sin(t) * 6),
-              child: Transform.rotate(angle: math.sin(t * 0.9) * 0.025, child: _SquareTile(data: widget.tiles[i])),
-            );
-          },
+      // اتجاه LTR هنا حتى تتحرك المربعات من اليمين إلى اليسار وتظهر من اليمين دائمًا
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: Listener(
+          onPointerDown: (_) => _down(),
+          onPointerUp: (_) => _up(),
+          onPointerCancel: (_) => _up(),
+          child: ListView.builder(
+            controller: _sc,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 27),
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: _SquareTile(data: widget.tiles[i % n]),
+            ),
+          ),
         ),
       ),
     );
@@ -409,7 +441,9 @@ class _SquareTile extends StatelessWidget {
             onTap: data.onTap,
             child: Padding(
               padding: const EdgeInsets.all(10),
-              child: Column(
+              child: Directionality(
+                textDirection: TextDirection.rtl,
+                child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(data.icon, color: gold, size: 30),
@@ -422,6 +456,7 @@ class _SquareTile extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(data.sub, style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 11)),
                 ],
+              ),
               ),
             ),
           ),

@@ -70,67 +70,35 @@ const dailyTasks = [
   'تطبيق خلق إسلامي في التعامل مع الآخرين',
 ];
 
-// ---------- Quiz ----------
-class Q {
-  final String text, explain;
-  final List<String> options;
-  final int answer;
-  Q(this.text, this.options, this.answer, [this.explain = '']);
-}
+// ---------- Awards ----------
+const ranks = ['مبتدئ', 'متوسط', 'محترف', 'مبدع', 'متقن', 'أسطوري'];
+const rankColors = [
+  Color(0xFF9FB2D8),
+  Color(0xFF4DA3FF),
+  Color(0xFFB57BFF),
+  Color(0xFFFF8A4C),
+  Color(0xFF2FBF7A),
+  Color(0xFFFFD54A),
+];
+const rankIcons = [
+  Icons.flag,
+  Icons.star_half,
+  Icons.workspace_premium,
+  Icons.auto_awesome,
+  Icons.verified,
+  Icons.emoji_events,
+];
+const diffNames = ['سهل', 'متوسط', 'صعب', 'صعب جدًا', 'خبير'];
+const diffColors = [
+  Color(0xFF2FBF7A),
+  Color(0xFF4DA3FF),
+  Color(0xFFFF9F4A),
+  Color(0xFFFF5C5C),
+  Color(0xFFB57BFF),
+];
+const passScore = 4;
 
-Q _mk(String t, String correct, List<String> pool, {int n = 4, String ex = ''}) {
-  final d = pool.where((e) => e != correct).toList()..shuffle(_r);
-  final opts = [correct, ...d.take(n - 1)]..shuffle(_r);
-  return Q(t, opts, opts.indexOf(correct), ex);
-}
-
-List<Q> _take(List<Q> pool, [int n = 5]) {
-  pool.shuffle(_r);
-  return pool.take(n).toList();
-}
-
-List<Q> usulQuiz() {
-  final names = usul.map((e) => e.name).toList();
-  return _take([
-    for (final u in usul)
-      _mk('أي أصل من أصول الدين معناه: «${u.meaning}»', u.name, names, ex: 'الجواب: ${u.name}'),
-    _mk('كم عدد أصول الدين؟', '5', ['3', '4', '5', '10']),
-    for (final u in usul.take(3)) _mk('«${u.name}» من:', 'أصول الدين', ['أصول الدين', 'فروع الدين'], n: 2),
-    for (final f in furu.take(2)) _mk('«${f.name}» من:', 'فروع الدين', ['أصول الدين', 'فروع الدين'], n: 2),
-  ]);
-}
-
-List<Q> furuQuiz() {
-  final names = furu.map((e) => e.name).toList();
-  return _take([
-    for (final f in furu)
-      _mk('أي فرع من فروع الدين معناه: «${f.meaning}»', f.name, names, ex: 'الجواب: ${f.name}'),
-    _mk('كم عدد فروع الدين؟', '10', ['5', '8', '10', '12']),
-    for (final f in furu.take(3)) _mk('«${f.name}» من:', 'فروع الدين', ['أصول الدين', 'فروع الدين'], n: 2),
-    for (final u in usul.take(2)) _mk('«${u.name}» من:', 'أصول الدين', ['أصول الدين', 'فروع الدين'], n: 2),
-  ]);
-}
-
-List<Q> imamQuiz() {
-  final titles = imams.map((e) => e.title).toList();
-  final nums = [for (var i = 1; i <= 12; i++) '$i'];
-  return _take([
-    for (final i in imams) _mk('من هو الإمام رقم ${i.n} من الأئمة الاثني عشر؟', i.title, titles),
-    for (final i in imams.skip(1))
-      _mk('من والد ${i.title}؟', imams[i.n - 2].title, titles),
-    for (final i in imams)
-      _mk('ما ترتيب ${i.title} بين الأئمة الاثني عشر؟', '${i.n}', nums),
-  ]);
-}
-
-// ---------- Progress ----------
-String levelOf(String topic) {
-  final s = store.p.getInt('qs|$topic');
-  if (s == null) return 'مبتدئ';
-  if (s >= 5) return 'متقن';
-  if (s >= 3) return 'متقدم';
-  return 'يحتاج إلى مراجعة';
-}
+int rankOf(String topic) => store.p.getInt('rk|$topic') ?? 0;
 
 bool needsReview(String topic) {
   final t = store.p.getInt('qt|$topic');
@@ -138,22 +106,9 @@ bool needsReview(String topic) {
   return DateTime.now().millisecondsSinceEpoch - t > 3 * 24 * 3600 * 1000;
 }
 
-Color levelColor(String l) {
-  switch (l) {
-    case 'متقن':
-      return green;
-    case 'متقدم':
-      return gold;
-    case 'يحتاج إلى مراجعة':
-      return const Color(0xFFFF9F4A);
-    default:
-      return const Color(0xFF9FB2D8);
-  }
-}
-
-Widget levelChip(String topic, {bool plain = false}) {
-  final l = levelOf(topic);
-  final c = (plain && l == 'متقن') ? gold : levelColor(l);
+Widget levelChip(String topic) {
+  final r = rankOf(topic);
+  final c = rankColors[r];
   return Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -164,7 +119,11 @@ Widget levelChip(String topic, {bool plain = false}) {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: c),
         ),
-        child: Text(l, style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.bold)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(rankIcons[r], color: c, size: 14),
+          const SizedBox(width: 4),
+          Text(ranks[r], style: TextStyle(color: c, fontSize: 12, fontWeight: FontWeight.bold)),
+        ]),
       ),
       if (needsReview(topic))
         const Padding(
@@ -173,6 +132,245 @@ Widget levelChip(String topic, {bool plain = false}) {
         ),
     ],
   );
+}
+
+Widget stageDots(int rank) => Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: i <= rank ? rankColors[i].withOpacity(0.25) : Colors.white10,
+              border: Border.all(color: i <= rank ? rankColors[i] : Colors.white24, width: 2),
+            ),
+            child: i <= rank ? Icon(rankIcons[i], size: 14, color: rankColors[i]) : null,
+          ),
+      ],
+    );
+
+class QuizButton extends StatelessWidget {
+  const QuizButton({super.key, required this.topic, required this.title});
+  final String topic, title;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final rank = rankOf(topic);
+        final stage = rank >= 5 ? 5 : rank + 1;
+        return Column(
+          children: [
+            Text('مستواك: ${ranks[rank]}', style: TextStyle(color: rankColors[rank], fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            stageDots(rank),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                  backgroundColor: green, foregroundColor: navy, padding: const EdgeInsets.all(14)),
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => QuizPage(topic: topic, title: 'اختبار: $title', stage: stage))),
+              icon: const Icon(Icons.quiz),
+              label: Text(
+                  rank >= 5
+                      ? 'مراجعة المرحلة الخامسة (${diffNames[4]})'
+                      : 'ابدأ اختبار المرحلة $stage — ${diffNames[stage - 1]}',
+                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ),
+            const SizedBox(height: 4),
+            Text('اجتز المرحلة بـ $passScore إجابات صحيحة من 5 لتنال الجائزة التالية',
+                style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 12)),
+          ],
+        );
+      },
+    );
+  }
+}
+
+// ---------- Quiz ----------
+class Q {
+  final String text, explain;
+  final List<String> options;
+  final int answer;
+  int diff = 0;
+  Q(this.text, this.options, this.answer, [this.explain = '']);
+}
+
+Q _mk(String t, String correct, List<String> pool, {int n = 4, String ex = ''}) {
+  final d = pool.where((e) => e != correct).toList()..shuffle(_r);
+  final opts = [correct, ...d.take(n - 1)]..shuffle(_r);
+  return Q(t, opts, opts.indexOf(correct), ex);
+}
+
+List<Q> _take(List<Q> pool, [int n = 5]) {
+  final seen = <String>{};
+  final u = pool.where((q) => seen.add(q.text)).toList()..shuffle(_r);
+  return u.take(n).toList();
+}
+
+const ord = [
+  'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس',
+  'السابع', 'الثامن', 'التاسع', 'العاشر', 'الحادي عشر', 'الثاني عشر',
+];
+
+List<Q> _listPool(int s, List<Item> items, List<Item> others, String what, String otherWhat, String single) {
+  final n = items.length;
+  final names = items.map((e) => e.name).toList();
+  final meanings = items.map((e) => e.meaning).toList();
+  final cls = [what, otherWhat];
+  final nums = [for (var i = 1; i <= n; i++) '$i'];
+  Q notIn() {
+    final pick = (List.of(items)..shuffle(_r)).take(3).map((e) => e.name).toList();
+    final odd = others[_r.nextInt(others.length)].name;
+    final opts = [...pick, odd]..shuffle(_r);
+    return Q('أيّ مما يلي ليس من $what؟', opts, opts.indexOf(odd));
+  }
+
+  List<Q> p3() => [
+        for (final it in items) _mk('ما معنى «${it.name}»؟', it.meaning, meanings),
+        for (var k = 0; k < 3; k++) notIn(),
+      ];
+  List<Q> p4() => [
+        for (var i = 0; i < n - 1; i++)
+          _mk('ما الذي يأتي بعد «${names[i]}» في ترتيب $what؟', names[i + 1], names),
+        for (var i = 1; i < n; i++)
+          _mk('ما الذي يأتي قبل «${names[i]}» في ترتيب $what؟', names[i - 1], names),
+        for (var i = 0; i < n; i++) _mk('ما ترتيب «${names[i]}» بين $what؟', '${i + 1}', nums),
+      ];
+  switch (s) {
+    case 1:
+      return [
+        _mk('كم عدد $what؟', '$n', ['$n', '3', '5', '8', '10', '12']),
+        for (final it in items) _mk('«${it.name}» من:', what, cls, n: 2),
+        for (final o in others.take(3)) _mk('«${o.name}» من:', otherWhat, cls, n: 2),
+        for (final it in items) _mk('أيّ $single معناه: «${it.meaning}»', it.name, names, n: 3),
+      ];
+    case 2:
+      return [
+        for (final it in items) _mk('أيّ $single من $what معناه: «${it.meaning}»', it.name, names),
+        for (var i = 0; i < n; i++) _mk('ما الـ$single رقم ${i + 1} من $what؟', names[i], names),
+      ];
+    case 3:
+      return p3();
+    case 4:
+      return p4();
+    default:
+      return [
+        ...p3(),
+        ...p4(),
+        _mk('ما مجموع عدد أصول الدين وفروعه؟', '15', ['10', '13', '15', '16', '20'], n: 5),
+        _mk('بكم يزيد عدد الفروع على عدد الأصول؟', '5', ['3', '4', '5', '6', '10'], n: 5),
+      ];
+  }
+}
+
+List<Q> _imamPool(int s) {
+  final titles = imams.map((e) => e.title).toList();
+  final laqabs = imams.map((e) => e.laqab).toList();
+  final nums = [for (var i = 1; i <= 12; i++) '$i'];
+  final counts = [for (var i = 0; i <= 11; i++) '$i'];
+  final fathers = [...titles, 'أبو طالب'];
+  switch (s) {
+    case 1:
+      return [
+        _mk('كم عدد الأئمة الاثني عشر؟', '12', ['10', '11', '12', '14'], n: 3),
+        for (final i in imams) _mk('من هو الإمام رقم ${i.n}؟', i.title, titles, n: 3),
+      ];
+    case 2:
+      return [
+        for (final i in imams) _mk('من هو الإمام ${ord[i.n - 1]} من الأئمة؟', i.title, titles),
+        for (final i in imams) _mk('ما ترتيب ${i.title} بين الأئمة؟', '${i.n}', nums),
+      ];
+    case 3:
+      return [
+        for (final i in imams) _mk('من والد ${i.title}؟', i.father, fathers),
+        for (final i in imams) _mk('ما لقب ${i.title}؟', i.laqab, laqabs),
+      ];
+    case 4:
+      return [
+        for (var k = 0; k < 11; k++) _mk('من الإمام الذي يأتي بعد ${imams[k].title}؟', imams[k + 1].title, titles),
+        for (var k = 1; k < 12; k++) _mk('من الإمام الذي يأتي قبل ${imams[k].title}؟', imams[k - 1].title, titles),
+      ];
+    default:
+      return [
+        for (final i in imams) _mk('من الإمام الملقّب بـ«${i.laqab}»؟', i.title, titles, n: 5),
+        for (final i in imams) _mk('من والد ${i.title}؟', i.father, fathers, n: 5),
+        for (final i in imams)
+          _mk('كم عدد الأئمة الذين جاؤوا بعد ${i.title}؟', '${12 - i.n}', counts, n: 5),
+      ];
+  }
+}
+
+List<Q> _salahPool(int s) {
+  final names = prayerSteps.map((e) => e.name).toList();
+  final nums = [for (var i = 1; i <= names.length; i++) '$i'];
+  final prayers = prayerRakaat.map((e) => e.$1).toList();
+  List<Q> rak() => [
+        for (final r in prayerRakaat)
+          _mk('كم ركعة في صلاة ${r.$1}؟', r.$2, ['2', '3', '4', '5'], ex: 'صلاة ${r.$1}: ${r.$2} ركعات'),
+      ];
+  List<Q> steps3() => [
+        for (final st in prayerSteps) _mk('أيّ خطوة من خطوات الصلاة معناها: «${st.meaning}»', st.name, names),
+        _mk('أيّ الصلوات اليومية ثلاث ركعات؟', 'المغرب', prayers),
+        _mk('أيّ الصلوات اليومية ركعتان؟', 'الفجر', prayers),
+      ];
+  List<Q> steps4() => [
+        for (var i = 0; i < names.length; i++) _mk('ما رقم خطوة «${names[i]}» في الصلاة؟', '${i + 1}', nums),
+        for (var i = 1; i < names.length; i++)
+          _mk('ما الخطوة التي تسبق «${names[i]}» في الصلاة؟', names[i - 1], names),
+      ];
+  switch (s) {
+    case 1:
+      return [
+        ...rak(),
+        _mk('كم عدد الصلوات اليومية الواجبة؟', '5', ['3', '4', '5', '6'], n: 3),
+        _mk('بماذا تُختم الصلاة؟', 'التسليم', names, n: 3),
+        _mk('ما الذي يلي النية مباشرة؟', 'تكبيرة الإحرام', names, n: 3),
+      ];
+    case 2:
+      return [
+        for (var i = 0; i < names.length - 1; i++)
+          _mk('في ترتيب خطوات الصلاة، ما الذي يأتي مباشرة بعد «${names[i]}»؟', names[i + 1], names),
+      ];
+    case 3:
+      return steps3();
+    case 4:
+      return steps4();
+    default:
+      return [
+        ...steps3(),
+        ...steps4(),
+        _mk('ما مجموع ركعات الصلوات الخمس اليومية؟', '17', ['15', '16', '17', '18', '19'], n: 5),
+        _mk('كم مجموع ركعات صلاتي الظهر والعصر؟', '8', ['6', '7', '8', '9', '10'], n: 5),
+        _mk('بكم ركعة تزيد صلاة العشاء على صلاة المغرب؟', '1', ['0', '1', '2', '3', '4'], n: 5),
+      ];
+  }
+}
+
+List<Q> buildQuiz(String topic, int stage) {
+  List<Q> pool;
+  switch (topic) {
+    case 'usul':
+      pool = _listPool(stage, usul, furu, 'أصول الدين', 'فروع الدين', 'أصل');
+      break;
+    case 'furu':
+      pool = _listPool(stage, furu, usul, 'فروع الدين', 'أصول الدين', 'فرع');
+      break;
+    case 'imams':
+      pool = _imamPool(stage);
+      break;
+    default:
+      pool = _salahPool(stage);
+  }
+  final qs = _take(pool);
+  for (final q in qs) {
+    q.diff = stage - 1;
+  }
+  return qs;
 }
 
 const _note =
@@ -274,14 +472,7 @@ class LearnPage extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: navy, padding: const EdgeInsets.all(14)),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => QuizPage(
-                    topic: topic, title: 'اختبار: $title', build: topic == 'usul' ? usulQuiz : furuQuiz))),
-            icon: const Icon(Icons.quiz),
-            label: const Text('ابدأ الاختبار', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          ),
+          QuizButton(topic: topic, title: title),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(_note,
@@ -354,13 +545,7 @@ class _ImamsPageState extends State<ImamsPage> {
               ),
             ),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: navy, padding: const EdgeInsets.all(14)),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => QuizPage(topic: 'imams', title: 'اختبار: الأئمة الاثني عشر', build: imamQuiz))),
-            icon: const Icon(Icons.quiz),
-            label: const Text('ابدأ الاختبار', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          ),
+          QuizButton(topic: 'imams', title: 'الأئمة الاثني عشر'),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
@@ -375,18 +560,21 @@ class _ImamsPageState extends State<ImamsPage> {
 }
 
 class QuizPage extends StatefulWidget {
-  const QuizPage({super.key, required this.topic, required this.title, required this.build});
+  const QuizPage({super.key, required this.topic, required this.title, required this.stage});
   final String topic, title;
-  final List<Q> Function() build;
+  final int stage;
   @override
   State<QuizPage> createState() => _QuizPageState();
 }
 
 class _QuizPageState extends State<QuizPage> {
-  late List<Q> qs = widget.build();
+  late int stage = widget.stage;
+  late List<Q> qs = buildQuiz(widget.topic, stage);
   int i = 0, score = 0;
   int? picked;
-  bool finished = false;
+  bool finished = false, newAward = false;
+
+  bool get passed => score >= passScore;
 
   void _pick(int k) {
     if (picked != null) return;
@@ -403,7 +591,8 @@ class _QuizPageState extends State<QuizPage> {
 
   void _next() {
     if (i + 1 >= qs.length) {
-      store.p.setInt('qs|${widget.topic}', score);
+      newAward = passed && stage > rankOf(widget.topic);
+      if (newAward) store.p.setInt('rk|${widget.topic}', stage);
       store.p.setInt('qt|${widget.topic}', DateTime.now().millisecondsSinceEpoch);
       store.refresh();
       setState(() => finished = true);
@@ -415,47 +604,74 @@ class _QuizPageState extends State<QuizPage> {
     }
   }
 
-  void _again() => setState(() {
-        qs = widget.build();
+  void _reset() => setState(() {
+        qs = buildQuiz(widget.topic, stage);
         i = 0;
         score = 0;
         picked = null;
         finished = false;
+        newAward = false;
       });
+
+  Widget _result() {
+    final r = rankOf(widget.topic);
+    final c = passed ? rankColors[stage] : const Color(0xFFFF9F4A);
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.title)),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 110,
+                height: 110,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: c.withOpacity(0.18),
+                  border: Border.all(color: c, width: 4),
+                  boxShadow: [BoxShadow(color: c.withOpacity(0.35), blurRadius: 24)],
+                ),
+                child: Icon(passed ? rankIcons[stage] : Icons.menu_book, size: 56, color: c),
+              ),
+              const SizedBox(height: 16),
+              Text('نتيجتك: $score من ${qs.length}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              if (passed)
+                Text(newAward ? 'مبارك! نلت جائزة «${ranks[stage]}»' : 'أحسنت! اجتزت المرحلة $stage',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 20, color: c, fontWeight: FontWeight.bold))
+              else
+                const Text('لم تجتز المرحلة بعد، راجع الدرس وأعد المحاولة',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 17)),
+              const SizedBox(height: 12),
+              stageDots(r),
+              const SizedBox(height: 24),
+              if (passed && stage < 5)
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: navy),
+                  onPressed: () {
+                    stage++;
+                    _reset();
+                  },
+                  icon: const Icon(Icons.arrow_back),
+                  label: Text('المرحلة ${stage + 1} — ${diffNames[stage]}'),
+                ),
+              TextButton(onPressed: _reset, child: const Text('إعادة هذه المرحلة')),
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('رجوع إلى الدرس')),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (finished) {
-      final l = levelOf(widget.topic);
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(score >= 3 ? Icons.emoji_events : Icons.menu_book, size: 72, color: levelColor(l)),
-                const SizedBox(height: 12),
-                Text('نتيجتك: $score من ${qs.length}', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Text('مستواك: $l', style: TextStyle(fontSize: 20, color: levelColor(l), fontWeight: FontWeight.bold)),
-                const SizedBox(height: 8),
-                Text(score >= 5 ? 'ما شاء الله، أتقنت هذا الدرس' : 'راجع الدرس ثم أعد الاختبار حتى تتقنه',
-                    textAlign: TextAlign.center),
-                const SizedBox(height: 24),
-                FilledButton(
-                    style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: navy),
-                    onPressed: _again,
-                    child: const Text('إعادة الاختبار')),
-                TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('رجوع إلى الدرس')),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
+    if (finished) return _result();
     final q = qs[i];
+    final dc = diffColors[q.diff];
     return Scaffold(
       appBar: AppBar(title: Text(widget.title)),
       body: ListView(
@@ -466,8 +682,23 @@ class _QuizPageState extends State<QuizPage> {
             child: LinearProgressIndicator(
                 value: (i + 1) / qs.length, minHeight: 8, backgroundColor: Colors.white12, color: green),
           ),
-          const SizedBox(height: 8),
-          Text('السؤال ${i + 1} من ${qs.length}', style: const TextStyle(color: Color(0xFF9FB2D8))),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Text('السؤال ${i + 1} من ${qs.length}', style: const TextStyle(color: Color(0xFF9FB2D8))),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                decoration: BoxDecoration(
+                  color: dc.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: dc),
+                ),
+                child: Text('الصعوبة: ${diffNames[q.diff]}',
+                    style: TextStyle(color: dc, fontSize: 13, fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
           const SizedBox(height: 16),
           Text(q.text, style: const TextStyle(fontSize: 20, height: 1.8, fontWeight: FontWeight.bold)),
           const SizedBox(height: 16),
@@ -491,13 +722,16 @@ class _QuizPageState extends State<QuizPage> {
   Widget _option(Q q, int k) {
     Color? bg;
     Color border = gold.withOpacity(0.25);
+    Widget? mark;
     if (picked != null) {
       if (k == q.answer) {
         bg = green.withOpacity(0.25);
         border = green;
+        mark = const Icon(Icons.check_circle, color: green, size: 26);
       } else if (k == picked) {
         bg = Colors.red.withOpacity(0.2);
         border = Colors.redAccent;
+        mark = const Icon(Icons.cancel, color: Colors.redAccent, size: 26);
       }
     }
     return Padding(
@@ -511,7 +745,12 @@ class _QuizPageState extends State<QuizPage> {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(borderRadius: BorderRadius.circular(14), border: Border.all(color: border)),
-            child: Text(q.options[k], style: const TextStyle(fontSize: 17, height: 1.6)),
+            child: Row(
+              children: [
+                if (mark != null) ...[mark, const SizedBox(width: 10)],
+                Expanded(child: Text(q.options[k], style: const TextStyle(fontSize: 17, height: 1.6))),
+              ],
+            ),
           ),
         ),
       ),
@@ -593,19 +832,6 @@ const prayerRakaat = [
   ('العشاء', '4'),
 ];
 
-List<Q> prayerQuiz() {
-  const order = ['النية', 'تكبيرة الإحرام', 'القراءة', 'الركوع', 'الانتصاب بعد الركوع', 'السجدتان'];
-  final all = ['النية', 'تكبيرة الإحرام', 'القراءة', 'الركوع', 'الانتصاب بعد الركوع', 'السجدتان', 'التشهد', 'التسليم'];
-  return _take([
-    for (var i = 0; i < order.length - 1; i++)
-      _mk('في ترتيب أفعال الصلاة، ما الذي يأتي مباشرة بعد «${order[i]}»؟', order[i + 1], all),
-    _mk('ما الذي يأتي مباشرة بعد التشهد الأخير؟', 'التسليم', all),
-    for (final r in prayerRakaat)
-      _mk('كم ركعة في صلاة ${r.$1}؟', r.$2, ['2', '3', '4', '5'], ex: 'صلاة ${r.$1}: ${r.$2} ركعات'),
-    _mk('كم عدد الصلوات اليومية الواجبة؟', '5', ['3', '4', '5', '6']),
-  ]);
-}
-
 class PrayerPage extends StatelessWidget {
   const PrayerPage({super.key});
 
@@ -659,13 +885,7 @@ class PrayerPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: navy, padding: const EdgeInsets.all(14)),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
-                builder: (_) => QuizPage(topic: 'salah', title: 'اختبار: كيفية الصلاة', build: prayerQuiz))),
-            icon: const Icon(Icons.quiz),
-            label: const Text('ابدأ الاختبار', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          ),
+          QuizButton(topic: 'salah', title: 'كيفية الصلاة'),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
