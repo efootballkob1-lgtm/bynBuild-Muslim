@@ -151,9 +151,9 @@ Color levelColor(String l) {
   }
 }
 
-Widget _chip(String topic) {
+Widget levelChip(String topic, {bool plain = false}) {
   final l = levelOf(topic);
-  final c = levelColor(l);
+  final c = (plain && l == 'متقن') ? gold : levelColor(l);
   return Column(
     mainAxisSize: MainAxisSize.min,
     children: [
@@ -195,7 +195,7 @@ class AcademyPage extends StatelessWidget {
         ),
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         subtitle: Text(sub),
-        trailing: topic == null ? const Icon(Icons.chevron_left) : _chip(topic),
+        trailing: topic == null ? const Icon(Icons.chevron_left) : levelChip(topic),
         onTap: () {
           if (store.sound) Sounds.section('academy');
           _go(c, page);
@@ -224,10 +224,11 @@ class AcademyPage extends StatelessWidget {
                 const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
             _card(context, Icons.groups, 'الأئمة الاثني عشر', 'الأسماء والترتيب والآباء', 'imams',
                 const ImamsPage()),
+            _card(context, Icons.mosque, 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
             _card(context, Icons.checklist, 'المهام اليومية', 'قائمة تنجزها كل يوم', null, const TasksPage()),
             const Padding(
               padding: EdgeInsets.all(12),
-              child: Text('المراحل القادمة تُضاف تدريجيًا: القرآن وآية الكرسي والصلاة والأحكام والأخلاق.\n$_note',
+              child: Text('المراحل القادمة تُضاف تدريجيًا: القرآن وآية الكرسي وتفاصيل الصلاة والأحكام والأخلاق.\n$_note',
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.6)),
             ),
@@ -567,6 +568,113 @@ class TasksPage extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+
+// ---------- Prayer basics ----------
+const prayerSteps = [
+  Item('الاستعداد', 'الوضوء أو الغسل أو التيمم عند الحاجة، ودخول وقت الصلاة، واستقبال القبلة، وطهارة البدن واللباس ومكان الصلاة.'),
+  Item('النية', 'القصد إلى أداء الصلاة امتثالًا لأمر الله تعالى وقربةً إليه.'),
+  Item('تكبيرة الإحرام', 'قول «الله أكبر» عند الدخول في الصلاة.'),
+  Item('القراءة', 'قراءة سورة الحمد ثم سورة بعدها في الركعتين الأوليين.'),
+  Item('الركوع', 'الانحناء مع ذكر الركوع، ثم رفع الرأس والانتصاب قائمًا.'),
+  Item('السجدتان', 'السجود على ما يصح السجود عليه مع ذكر السجود، ثم الجلوس بين السجدتين والسجدة الثانية.'),
+  Item('التشهد', 'يُقرأ بعد الركعة الثانية، وفي الركعة الأخيرة من الصلاة.'),
+  Item('التسليم', 'يُختم به الصلاة.'),
+];
+
+const prayerRakaat = [
+  ('الفجر', '2'),
+  ('الظهر', '4'),
+  ('العصر', '4'),
+  ('المغرب', '3'),
+  ('العشاء', '4'),
+];
+
+List<Q> prayerQuiz() {
+  const order = ['النية', 'تكبيرة الإحرام', 'القراءة', 'الركوع', 'الانتصاب بعد الركوع', 'السجدتان'];
+  final all = ['النية', 'تكبيرة الإحرام', 'القراءة', 'الركوع', 'الانتصاب بعد الركوع', 'السجدتان', 'التشهد', 'التسليم'];
+  return _take([
+    for (var i = 0; i < order.length - 1; i++)
+      _mk('في ترتيب أفعال الصلاة، ما الذي يأتي مباشرة بعد «${order[i]}»؟', order[i + 1], all),
+    _mk('ما الذي يأتي مباشرة بعد التشهد الأخير؟', 'التسليم', all),
+    for (final r in prayerRakaat)
+      _mk('كم ركعة في صلاة ${r.$1}؟', r.$2, ['2', '3', '4', '5'], ex: 'صلاة ${r.$1}: ${r.$2} ركعات'),
+    _mk('كم عدد الصلوات اليومية الواجبة؟', '5', ['3', '4', '5', '6']),
+  ]);
+}
+
+class PrayerPage extends StatelessWidget {
+  const PrayerPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('كيفية الصلاة')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          for (var i = 0; i < prayerSteps.length; i++)
+            Card(
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      CircleAvatar(
+                          radius: 14,
+                          backgroundColor: green,
+                          child: Text('${i + 1}', style: const TextStyle(color: navy, fontWeight: FontWeight.bold))),
+                      const SizedBox(width: 10),
+                      Text(prayerSteps[i].name,
+                          style: const TextStyle(color: gold, fontSize: 21, fontWeight: FontWeight.bold)),
+                    ]),
+                    const SizedBox(height: 10),
+                    Text(prayerSteps[i].meaning, style: const TextStyle(fontSize: 17, height: 1.9)),
+                  ],
+                ),
+              ),
+            ),
+          Card(
+            margin: const EdgeInsets.symmetric(vertical: 6),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('عدد ركعات الصلوات اليومية',
+                      style: TextStyle(color: gold, fontSize: 19, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  for (final r in prayerRakaat)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Text('صلاة ${r.$1}: ${r.$2} ركعات', style: const TextStyle(fontSize: 17)),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: green, foregroundColor: navy, padding: const EdgeInsets.all(14)),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => QuizPage(topic: 'salah', title: 'اختبار: كيفية الصلاة', build: prayerQuiz))),
+            icon: const Icon(Icons.quiz),
+            label: const Text('ابدأ الاختبار', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text(
+                'هذه خطوط عامة مبسّطة. أذكار الركوع والسجود والتشهد والتسليم ومبطلات الصلاة وأحكام الشك والسفر والقضاء تُضاف في مرحلة لاحقة بعد توثيقها من رسالة المرجع (السيد السيستاني دام ظله).',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.6)),
+          ),
+        ],
+      ),
     );
   }
 }
