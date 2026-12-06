@@ -163,7 +163,15 @@ class QuizButton extends StatelessWidget {
       builder: (context, _) {
         final rank = rankOf(topic);
         final stage = rank >= 5 ? 5 : rank + 1;
-        return Column(
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: green.withOpacity(0.10),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: gold, width: 1.5),
+          ),
+          child: Column(
           children: [
             Text('مستواك: ${ranks[rank]}', style: TextStyle(color: rankColors[rank], fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
@@ -185,7 +193,7 @@ class QuizButton extends StatelessWidget {
             Text('اجتز المرحلة بـ $passScore إجابات صحيحة من 5 لتنال الجائزة التالية',
                 style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 12)),
           ],
-        );
+       ));
       },
     );
   }
@@ -449,6 +457,7 @@ class LearnPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          QuizButton(topic: topic, title: title),
           for (var i = 0; i < list.length; i++)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 6),
@@ -471,8 +480,6 @@ class LearnPage extends StatelessWidget {
                 ),
               ),
             ),
-          const SizedBox(height: 8),
-          QuizButton(topic: topic, title: title),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(_note,
@@ -501,6 +508,7 @@ class _ImamsPageState extends State<ImamsPage> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          QuizButton(topic: 'imams', title: 'الأئمة الاثني عشر'),
           SwitchListTile(
             value: hide,
             activeColor: green,
@@ -544,8 +552,6 @@ class _ImamsPageState extends State<ImamsPage> {
                 ),
               ),
             ),
-          const SizedBox(height: 8),
-          QuizButton(topic: 'imams', title: 'الأئمة الاثني عشر'),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
@@ -860,6 +866,7 @@ class PrayerPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          QuizButton(topic: 'salah', title: 'كيفية الصلاة'),
           for (var i = 0; i < prayerSteps.length; i++)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 6),
@@ -902,8 +909,6 @@ class PrayerPage extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          QuizButton(topic: 'salah', title: 'كيفية الصلاة'),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as dm;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart';
 import 'main.dart';
 import 'hijri.dart';
 import 'math.dart' show parseNum;
@@ -18,7 +19,8 @@ const cities = <City>[
   City('العمارة', 31.84, 47.14), City('الكوت', 32.51, 45.82), City('السماوة', 31.31, 45.28),
   City('بعقوبة', 33.75, 44.62), City('الرمادي', 33.42, 43.30), City('كركوك', 35.4681, 44.3922),
   City('الموصل', 36.34, 43.13), City('أربيل', 36.19, 44.01), City('السليمانية', 35.56, 45.43),
-  City('دهوك', 36.87, 42.99), City('الكويت', 29.3759, 47.9774), City('المنامة', 26.2285, 50.586),
+  City('دهوك', 36.87, 42.99), City('سفوان', 30.1167, 47.7167), City('الزبير', 30.3908, 47.7089), City('أم قصر', 30.0333, 47.9333),
+  City('الفاو', 29.9833, 48.4667), City('الكويت', 29.3759, 47.9774), City('المنامة', 26.2285, 50.586),
   City('القطيف', 26.5576, 50.0089), City('الأحساء', 25.3647, 49.5877), City('الدوحة', 25.2854, 51.531),
   City('دبي', 25.2048, 55.2708), City('أبوظبي', 24.4539, 54.3773), City('مسقط', 23.588, 58.3829),
   City('الرياض', 24.7136, 46.6753), City('مكة المكرمة', 21.3891, 39.8579), City('المدينة المنورة', 24.5247, 39.5692),
@@ -75,7 +77,8 @@ double _julian(int y, int m, int d) {
 }
 
 /// أوقات يوم معيّن بالتوقيت المحلي للجهاز (تتغير تلقائيًا مع الفصول وتوقيت الصيف).
-Map<String, DateTime?> prayerTimesFor(DateTime date, double lat, double lng) {
+Map<String, DateTime?> prayerTimesFor(DateTime date, double lat, double lng,
+    {double fa = 18, double ma = 4, double ia = 14, bool midSunrise = false, Map<String, int> adj = const {}}) {
   final tz = DateTime(date.year, date.month, date.day, 12).timeZoneOffset.inMinutes / 60.0;
   final jd0 = _julian(date.year, date.month, date.day) - lng / 360;
 
@@ -100,13 +103,13 @@ Map<String, DateTime?> prayerTimesFor(DateTime date, double lat, double lng) {
   var r = <String, double?>{};
   for (var pass = 0; pass < 2; pass++) {
     r = {
-      'fajr': byAngle(16, t['fajr']!, true),
+      'fajr': byAngle(fa, t['fajr']!, true),
       'sunrise': byAngle(0.833, t['sunrise']!, true),
       'dhuhr': _fix(12 - _sun(jd0 + t['dhuhr']! / 24).$2, 24),
       'asr': asr(t['asr']!),
       'sunset': byAngle(0.833, t['sunset']!, false),
-      'maghrib': byAngle(4, t['maghrib']!, false),
-      'isha': byAngle(14, t['isha']!, false),
+      'maghrib': byAngle(ma, t['maghrib']!, false),
+      'isha': byAngle(ia, t['isha']!, false),
     };
     if (pass == 0) {
       r.forEach((k, v) {
@@ -114,14 +117,26 @@ Map<String, DateTime?> prayerTimesFor(DateTime date, double lat, double lng) {
       });
     }
   }
-  final adj = tz - lng / 15;
-  final h = <String, double?>{for (final e in r.entries) e.key: e.value == null ? null : e.value! + adj};
-  // منتصف الليل الشرعي: منتصف ما بين الغروب والفجر
-  if (h['sunset'] != null && h['fajr'] != null) {
-    h['midnight'] = h['sunset']! + _fix(h['fajr']! - h['sunset']!, 24) / 2;
+  final shift = tz - lng / 15;
+  final h = <String, double?>{for (final e in r.entries) e.key: e.value == null ? null : e.value! + shift};
+  // خطوط العرض المرتفعة: طريقة الزاوية (جزء من الليل بنسبة الزاوية إلى 60)
+  final sr = h['sunrise'], ss = h['sunset'];
+  if (sr != null && ss != null) {
+    final night = _fix(sr - ss, 24);
+    h['fajr'] ??= sr - night * (fa / 60);
+    h['maghrib'] ??= ss + night * (ma / 60);
+    h['isha'] ??= ss + night * (ia / 60);
+  }
+  // منتصف الليل: من الغروب إلى الفجر (الافتراضي) أو إلى الشروق
+  final end = midSunrise ? h['sunrise'] : h['fajr'];
+  if (h['sunset'] != null && end != null) {
+    h['midnight'] = h['sunset']! + _fix(end - h['sunset']!, 24) / 2;
   } else {
     h['midnight'] = null;
   }
+  adj.forEach((k, m) {
+    if (h[k] != null) h[k] = h[k]! + m / 60;
+  });
   return {
     for (final e in h.entries)
       e.key: e.value == null || e.value!.isNaN
@@ -141,8 +156,126 @@ String _dur(Duration d) {
   return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
 }
 
+/// إعدادات الحساب (الافتراضي: الفجر 18° والمغرب 4° والعشاء 14°)
+class PCfg {
+  static const methods = <(String, double, double, double)>[
+    ('الفجر 18° (الأقرب لحقيبة المؤمن)', 18, 4, 14),
+    ('قم: الفجر 16° (احتياط)', 16, 4, 14),
+    ('طهران: الفجر 17.7° والمغرب 4.5°', 17.7, 4.5, 14),
+  ];
+  static const keys = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+  static int get m => (store.p.getInt('pt|m') ?? 0).clamp(0, 2).toInt();
+  static bool get midSunrise => store.p.getBool('pt|ms') ?? false;
+  static bool get showAsrIsha => store.p.getBool('pt|ai') ?? true;
+  static int adj(String k) => store.p.getInt('pt|a|$k') ?? 0;
+
+  static Map<String, DateTime?> times(DateTime d, double la, double lo) => prayerTimesFor(d, la, lo,
+      fa: methods[m].$2,
+      ma: methods[m].$3,
+      ia: methods[m].$4,
+      midSunrise: midSunrise,
+      adj: {for (final k in keys) k: adj(k)});
+}
+
+class PrayerSettingsPage extends StatefulWidget {
+  const PrayerSettingsPage({super.key});
+  @override
+  State<PrayerSettingsPage> createState() => _PrayerSettingsPageState();
+}
+
+class _PrayerSettingsPageState extends State<PrayerSettingsPage> {
+  void _bump(String k, int d) {
+    store.p.setInt('pt|a|$k', (PCfg.adj(k) + d).clamp(-30, 30).toInt());
+    setState(() {});
+  }
+
+  Widget _head(String t) => Padding(
+        padding: const EdgeInsets.fromLTRB(6, 14, 6, 6),
+        child: Text(t, style: const TextStyle(color: gold, fontSize: 16, fontWeight: FontWeight.bold)),
+      );
+
+  Widget _opt(String t, bool sel, VoidCallback f) => ListTile(
+        leading: Icon(sel ? Icons.radio_button_checked : Icons.radio_button_off, color: sel ? gold : null),
+        title: Text(t),
+        onTap: () {
+          f();
+          setState(() {});
+        },
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final la = store.p.getDouble('pt|lat'), lo = store.p.getDouble('pt|lng');
+    final n = DateTime.now();
+    final tm = (la == null || lo == null) ? null : PCfg.times(DateTime(n.year, n.month, n.day), la, lo);
+    return Scaffold(
+      appBar: AppBar(title: const Text('إعدادات الأوقات')),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _head('طريقة الحساب'),
+          Card(
+            child: Column(children: [
+              for (var i = 0; i < PCfg.methods.length; i++)
+                _opt(PCfg.methods[i].$1, PCfg.m == i, () => store.p.setInt('pt|m', i)),
+            ]),
+          ),
+          _head('حساب منتصف الليل'),
+          Card(
+            child: Column(children: [
+              _opt('من الغروب إلى الفجر', !PCfg.midSunrise, () => store.p.setBool('pt|ms', false)),
+              _opt('من الغروب إلى الشروق', PCfg.midSunrise, () => store.p.setBool('pt|ms', true)),
+            ]),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(children: [
+              SwitchListTile(
+                activeColor: gold,
+                title: const Text('إظهار صلاتي العصر والعشاء'),
+                value: PCfg.showAsrIsha,
+                onChanged: (v) {
+                  store.p.setBool('pt|ai', v);
+                  setState(() {});
+                },
+              ),
+              const ListTile(
+                leading: Icon(Icons.wb_sunny, color: gold),
+                title: Text('التوقيت الصيفي'),
+                subtitle: Text('تلقائي حسب ساعة هاتفك'),
+              ),
+            ]),
+          ),
+          _head('تعديل أوقات الأذان بالدقائق'),
+          Card(
+            child: Column(children: [
+              for (final k in PCfg.keys)
+                ListTile(
+                  leading: Icon(_labels.firstWhere((l) => l.$1 == k).$3, color: gold),
+                  title: Text(_labels.firstWhere((l) => l.$1 == k).$2),
+                  subtitle: Text(tm == null ? '—' : _t(tm[k]), style: const TextStyle(color: gold)),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(onPressed: () => _bump(k, -1), icon: const Icon(Icons.remove_circle_outline)),
+                    SizedBox(width: 26, child: Text('${PCfg.adj(k)}', textAlign: TextAlign.center)),
+                    IconButton(onPressed: () => _bump(k, 1), icon: const Icon(Icons.add_circle_outline)),
+                  ]),
+                ),
+            ]),
+          ),
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('المغرب 4° والعشاء 14° (وفي طريقة طهران المغرب 4.5°). استخدم + و− لمطابقة تقويم مرجعك إن اختلف دقيقة.',
+                textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.7)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 // ---------- الصفحة ----------
 class PrayerTimesPage extends StatefulWidget {
+
   const PrayerTimesPage({super.key});
   @override
   State<PrayerTimesPage> createState() => _PrayerTimesPageState();
@@ -164,7 +297,7 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
       if (mounted) setState(() => now = DateTime.now());
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && lat == null) _pick();
+      if (mounted && lat != null && (store.p.getBool('pt|gps') ?? false)) _gps(silent: true);
     });
   }
 
@@ -174,12 +307,53 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
     super.dispose();
   }
 
-  void _set(String name, double la, double lo) {
+  void _set(String name, double la, double lo, {bool gps = false}) {
     store.p.setString('pt|name', name);
     store.p.setDouble('pt|lat', la);
     store.p.setDouble('pt|lng', lo);
-    setState(() {});
+    store.p.setBool('pt|gps', gps);
+    if (mounted) setState(() {});
   }
+
+  void _msg(String t, {bool openSettings = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t),
+      action: openSettings
+          ? SnackBarAction(
+              label: 'الإعدادات',
+              onPressed: () {
+                Geolocator.openAppSettings();
+              })
+          : null,
+    ));
+  }
+
+  Future<void> _gps({bool silent = false}) async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        if (!silent) _msg('فعّل خدمة الموقع (GPS) في هاتفك ثم أعد المحاولة');
+        return;
+      }
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied && !silent) perm = await Geolocator.requestPermission();
+      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
+        if (!silent) {
+          _msg('لم يُسمح للتطبيق بالوصول إلى موقعك، ويمكنك اختيار مدينتك بدلًا من ذلك',
+              openSettings: perm == LocationPermission.deniedForever);
+        }
+        return;
+      }
+      if (!silent) _msg('جارٍ تحديد موقعك…');
+      final pos = await Geolocator.getCurrentPosition().timeout(const Duration(seconds: 25));
+      _set('موقعي (GPS)', pos.latitude, pos.longitude, gps: true);
+      if (!silent && mounted) ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    } catch (_) {
+      if (!silent) _msg('تعذّر تحديد موقعك، جرّب في مكان مفتوح أو اختر مدينتك');
+    }
+  }
+
 
   void _pick() {
     showModalBottomSheet(
@@ -272,18 +446,42 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
     Widget body;
     if (la == null || lo == null) {
       body = Center(
-        child: FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: navy),
-          onPressed: _pick,
-          child: const Text('اختر مدينتك'),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.my_location, color: gold, size: 56),
+              const SizedBox(height: 12),
+              const Text('تُحسب الأوقات بدقة حسب موقعك، فاسمح للتطبيق بمعرفة موقعك',
+                  textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.7)),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                    backgroundColor: gold, foregroundColor: navy, minimumSize: const Size.fromHeight(48)),
+                onPressed: _gps,
+                icon: const Icon(Icons.my_location),
+                label: const Text('تحديد موقعي تلقائيًا'),
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                onPressed: _pick,
+                icon: const Icon(Icons.location_city),
+                label: const Text('اختيار مدينة'),
+              ),
+            ],
+          ),
         ),
       );
+
     } else {
-      final times = prayerTimesFor(day, la, lo);
+      final times = PCfg.times(day, la, lo);
+      final labels = PCfg.showAsrIsha ? _labels : _labels.where((l) => l.$1 != 'asr' && l.$1 != 'isha').toList();
       String? nextKey;
       Duration? left;
       if (off == 0) {
-        for (final l in _labels) {
+        for (final l in labels) {
           final d = times[l.$1];
           if (d != null && d.isAfter(now)) {
             nextKey = l.$1;
@@ -292,7 +490,7 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
           }
         }
         if (nextKey == null) {
-          final tm = prayerTimesFor(day.add(const Duration(days: 1)), la, lo)['fajr'];
+          final tm = PCfg.times(day.add(const Duration(days: 1)), la, lo)['fajr'];
           if (tm != null) {
             nextKey = 'fajr';
             left = tm.difference(now);
@@ -350,7 +548,7 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
               ),
             ),
           ),
-          for (final l in _labels)
+          for (final l in labels)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 4),
               shape: RoundedRectangleBorder(
@@ -366,7 +564,7 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
-                'الأوقات حسابية تقريبية وتتغير يوميًا مع الفصول (طريقة الجعفري: الفجر 16° والمغرب 4° والعشاء 14°). منتصف الليل هو منتصف ما بين الغروب والفجر. قد تختلف دقائق عن تقويم بلدك فراجعه للتأكد.',
+                'الأوقات حسابية، وتتغير يوميًا مع الفصول والتوقيت الصيفي حسب ساعة هاتفك. غيّر طريقة الحساب أو عدّل الدقائق من أيقونة الإعدادات في الأعلى. قد تختلف دقيقة عن تقويمك فراجعه للتأكد.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.7)),
           ),
@@ -376,7 +574,16 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('أوقات الصلاة'),
-        actions: [IconButton(tooltip: 'تغيير المدينة', onPressed: _pick, icon: const Icon(Icons.edit_location_alt))],
+        actions: [
+          IconButton(tooltip: 'تحديد موقعي', onPressed: _gps, icon: const Icon(Icons.my_location)),
+          IconButton(tooltip: 'اختيار مدينة', onPressed: _pick, icon: const Icon(Icons.edit_location_alt)),
+          IconButton(
+              tooltip: 'إعدادات الأوقات',
+              onPressed: () => Navigator.of(context)
+                  .push(MaterialPageRoute(builder: (_) => const PrayerSettingsPage()))
+                  .then((_) => setState(() {})),
+              icon: const Icon(Icons.tune)),
+        ],
       ),
       body: body,
     );
