@@ -11,6 +11,7 @@ import 'academy.dart';
 import 'settings.dart';
 import 'library.dart';
 import 'onboarding.dart';
+import 'banner.dart';
 
 const navy = Color(0xFF0B1730);
 const navy2 = Color(0xFF12254A);
@@ -39,7 +40,7 @@ class Sounds {
     try {
       final p = strong ? _done : _tick;
       await p.stop();
-      await p.play(AssetSource(strong ? 'sounds/done.wav' : 'sounds/tap_${_i++ % 3}.wav'));
+      await p.play(AssetSource(strong ? 'sounds/done.mp3' : 'sounds/tap_${_i++ % 3}.mp3'));
     } catch (_) {
       SystemSound.play(SystemSoundType.click);
     }
@@ -49,14 +50,28 @@ class Sounds {
     if (!store.sound) return;
     try {
       await _fx.stop();
-      await _fx.play(AssetSource('sounds/reveal.wav'));
+      await _fx.play(AssetSource('sounds/reveal.mp3'));
     } catch (_) {}
   }
+
+  static final _ban = AudioPlayer();
+
+  static Future<void> _fxPlay(AudioPlayer p, String f) async {
+    if (!store.sound) return;
+    try {
+      await p.stop();
+      await p.play(AssetSource('sounds/$f.mp3'));
+    } catch (_) {}
+  }
+
+  static Future<void> wrong() => _fxPlay(_fx, 'wrong');
+  static Future<void> bannerIn() => _fxPlay(_ban, 'banner_in');
+  static Future<void> bannerOut() => _fxPlay(_ban, 'banner_out');
 
   static Future<void> section(String id) async {
     try {
       await _sec.stop();
-      await _sec.play(AssetSource('sounds/sec_$id.wav'));
+      await _sec.play(AssetSource('sounds/sec_$id.mp3'));
     } catch (_) {}
   }
 }
@@ -145,7 +160,7 @@ Future<void> main() async {
   await Sounds.init();
   store = Store(await SharedPreferences.getInstance());
   final seen = store.p.getBool('onboarded') ?? false;
-  runApp(App(home: seen ? const HomePage() : const OnboardingPage()));
+  runApp(App(home: seen ? const HomeGate() : const OnboardingPage()));
   if (store.sound) Sounds.section('welcome');
 }
 
@@ -220,6 +235,26 @@ class _TileData {
   final String title, sub;
   final VoidCallback onTap;
   const _TileData(this.icon, this.title, this.sub, this.onTap);
+}
+
+/// يعرض إشعار المهام مرة واحدة عند دخول التطبيق.
+class HomeGate extends StatefulWidget {
+  const HomeGate({super.key});
+  @override
+  State<HomeGate> createState() => _HomeGateState();
+}
+
+class _HomeGateState extends State<HomeGate> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) showTaskBanner(context);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => const HomePage();
 }
 
 class HomePage extends StatelessWidget {

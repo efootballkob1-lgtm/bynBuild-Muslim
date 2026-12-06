@@ -589,8 +589,9 @@ class _QuizPageState extends State<QuizPage> {
       if (k == qs[i].answer) {
         score++;
         store.feedback(strong: true);
-      } else if (store.haptic) {
-        HapticFeedback.vibrate();
+      } else {
+        Sounds.wrong();
+        if (store.haptic) HapticFeedback.vibrate();
       }
     });
   }

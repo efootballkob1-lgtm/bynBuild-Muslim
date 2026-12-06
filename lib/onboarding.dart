@@ -69,7 +69,7 @@ class _OnboardingPageState extends State<OnboardingPage> {
     if (widget.replay) {
       Navigator.of(context).pop();
     } else {
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomePage()));
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const HomeGate()));
     }
   }
 
