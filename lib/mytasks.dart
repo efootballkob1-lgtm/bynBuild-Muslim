@@ -171,9 +171,10 @@ class _AddSheetState extends State<_AddSheet> {
           TextField(
             controller: _c,
             autofocus: true,
-            maxLength: 80,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _submit(),
+            maxLength: 300,
+            minLines: 1,
+            maxLines: 5,
+            keyboardType: TextInputType.multiline,
             decoration: const InputDecoration(hintText: 'اكتب المهمة', border: OutlineInputBorder()),
           ),
           Wrap(

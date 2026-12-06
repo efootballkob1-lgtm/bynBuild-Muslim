@@ -13,6 +13,7 @@ import 'library.dart';
 import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
+import 'math.dart';
 import 'notify.dart';
 
 const navy = Color(0xFF0B1730);
@@ -335,7 +336,9 @@ class HomePage extends StatelessWidget {
               '${store.doneCount(lib1) + store.doneCount(lib2)}/${lib1.items.length + lib2.items.length}',
               () => _open(context, const LibraryPage(), 'library')),
           _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل',
-              () => _open(context, const MyTasksPage(), 'week')),
+              () => _open(context, const MyTasksPage(), 'mytasks')),
+          _TileData(Icons.functions, 'الرياضيات', 'جمع وطرح وضرب وقسمة',
+              () => _open(context, const MathPage(), 'math')),
           _TileData(Icons.school, 'أكاديمية المؤمن', 'تعلّم واختبر',
               () => _open(context, const AcademyPage(), 'academy')),
           _TileData('beads', 'السبحة', 'عدّاد التسبيح',
