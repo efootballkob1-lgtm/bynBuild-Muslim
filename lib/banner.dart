@@ -116,7 +116,7 @@ class _TaskBannerState extends State<_TaskBanner> with SingleTickerProviderState
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(all ? 'أتممت مهام اليوم، تقبّل الله' : 'مهامك اليومية: $done من $total',
+                              Text(all ? 'أتممت مهام اليوم، تقبّل الله' : 'مهام العبادة اليوم: $done من $total',
                                   style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 15)),
                               const SizedBox(height: 2),
                               Text(all ? 'اضغط لعرض المهام' : 'التالي: $next',

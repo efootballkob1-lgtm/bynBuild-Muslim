@@ -12,6 +12,8 @@ import 'settings.dart';
 import 'library.dart';
 import 'onboarding.dart';
 import 'banner.dart';
+import 'mytasks.dart';
+import 'notify.dart';
 
 const navy = Color(0xFF0B1730);
 const navy2 = Color(0xFF12254A);
@@ -85,8 +87,13 @@ class Store extends ChangeNotifier {
   Store(this.p) {
     final keep = 'c|${todayKey()}|';
     final keepT = 'tk|${todayKey()}|';
+    final keepM = 'mt|${todayKey()}|';
+    final keepV = 'tv|${todayKey()}';
     for (final k in p.getKeys().toList()) {
-      if ((k.startsWith('c|') && !k.startsWith(keep)) || (k.startsWith('tk|') && !k.startsWith(keepT))) {
+      if ((k.startsWith('c|') && !k.startsWith(keep)) ||
+          (k.startsWith('tk|') && !k.startsWith(keepT)) ||
+          (k.startsWith('mt|') && !k.startsWith(keepM)) ||
+          (k.startsWith('tv|') && k != keepV)) {
         p.remove(k);
       }
     }
@@ -97,6 +104,20 @@ class Store extends ChangeNotifier {
 
   bool get sound => p.getBool('sound') ?? true;
   bool get haptic => p.getBool('haptic') ?? true;
+
+  bool get remind => p.getBool('remind') ?? true;
+  int get remindHours => p.getInt('remindHours') ?? 2;
+
+  void setRemind(bool v) {
+    p.setBool('remind', v);
+    if (!v) Notifier.clear();
+    notifyListeners();
+  }
+
+  void setRemindHours(int h) {
+    p.setInt('remindHours', h);
+    notifyListeners();
+  }
 
   void toggleSound() {
     p.setBool('sound', !sound);
@@ -159,9 +180,26 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Sounds.init();
   store = Store(await SharedPreferences.getInstance());
+  await Notifier.init();
+  WidgetsBinding.instance.addObserver(_LifeObserver());
   final seen = store.p.getBool('onboarded') ?? false;
   runApp(App(home: seen ? const HomeGate() : const OnboardingPage()));
   if (store.sound) Sounds.section('welcome');
+  if (!(store.p.getBool('askedNotif') ?? false)) {
+    store.p.setBool('askedNotif', true);
+    Notifier.askPermission();
+  }
+}
+
+class _LifeObserver extends WidgetsBindingObserver {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed) {
+      Notifier.clear();
+    } else if (s == AppLifecycleState.paused) {
+      Notifier.sync();
+    }
+  }
 }
 
 class App extends StatelessWidget {
@@ -282,9 +320,6 @@ class HomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final now = DateTime.now();
-    final h = toHijri(now);
-    final dayName = weekDays[now.weekday - 1];
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
@@ -299,6 +334,8 @@ class HomePage extends StatelessWidget {
           _TileData(Icons.auto_stories, 'مكتبة الأدعية والأحاديث',
               '${store.doneCount(lib1) + store.doneCount(lib2)}/${lib1.items.length + lib2.items.length}',
               () => _open(context, const LibraryPage(), 'library')),
+          _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل',
+              () => _open(context, const MyTasksPage(), 'week')),
           _TileData(Icons.school, 'أكاديمية المؤمن', 'تعلّم واختبر',
               () => _open(context, const AcademyPage(), 'academy')),
           _TileData('beads', 'السبحة', 'عدّاد التسبيح',
@@ -342,11 +379,8 @@ class HomePage extends StatelessWidget {
                               ],
                             ),
                             Text('العبادات والمستحبات', style: TextStyle(color: cs.onSurfaceVariant)),
-                            const SizedBox(height: 14),
-                            Text('$dayName ${h.d} ${hijriMonths[h.m - 1]} ${h.y} هـ',
-                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                            Text('${now.day}/${now.month}/${now.year} م  •  تقويم حسابي قد يختلف يومًا عن الرؤية',
-                                style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)),
+                            const SizedBox(height: 10),
+                            const _HeaderClock(),
                             const SizedBox(height: 14),
                             ClipRRect(
                               borderRadius: BorderRadius.circular(8),
@@ -877,4 +911,58 @@ class _CustomIconPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CustomIconPainter old) => old.kind != kind || old.color != color;
+}
+
+class _HeaderClock extends StatefulWidget {
+  const _HeaderClock();
+  @override
+  State<_HeaderClock> createState() => _HeaderClockState();
+}
+
+class _HeaderClockState extends State<_HeaderClock> {
+  late final Timer _t;
+  DateTime now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _t = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final h = toHijri(now);
+    final hr = now.hour % 12 == 0 ? 12 : now.hour % 12;
+    final time = '$hr:${_two(now.minute)}:${_two(now.second)}';
+    final ampm = now.hour < 12 ? 'ص' : 'م';
+    final dim = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(time, style: const TextStyle(fontSize: 36, fontWeight: FontWeight.bold, color: gold)),
+            const SizedBox(width: 6),
+            Text(ampm, style: const TextStyle(fontSize: 18, color: gold)),
+          ],
+        ),
+        Text('${weekDays[now.weekday - 1]} ${h.d} ${hijriMonths[h.m - 1]} ${h.y} هـ',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text('${now.day}/${now.month}/${now.year} م  •  تقويم حسابي قد يختلف يومًا عن الرؤية',
+            style: TextStyle(color: dim, fontSize: 12)),
+      ],
+    );
+  }
 }

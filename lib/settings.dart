@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'main.dart';
 import 'version.dart';
 import 'onboarding.dart';
+import 'notify.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -34,6 +35,39 @@ class SettingsPage extends StatelessWidget {
                     value: store.haptic,
                     onChanged: (_) => store.toggleHaptic(),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    activeColor: gold,
+                    secondary: const Icon(Icons.notifications_active, color: gold),
+                    title: const Text('تذكير المهام'),
+                    subtitle: const Text('إشعار في الهاتف بالمهام غير المكتملة بعد خروجك من التطبيق'),
+                    value: store.remind,
+                    onChanged: (v) {
+                      store.setRemind(v);
+                      if (v) Notifier.askPermission();
+                    },
+                  ),
+                  if (store.remind)
+                    ListTile(
+                      leading: const Icon(Icons.timer, color: gold),
+                      title: const Text('التذكير كل'),
+                      trailing: DropdownButton<int>(
+                        value: store.remindHours,
+                        underline: const SizedBox(),
+                        items: const [
+                          DropdownMenuItem(value: 1, child: Text('ساعة')),
+                          DropdownMenuItem(value: 2, child: Text('ساعتين')),
+                          DropdownMenuItem(value: 4, child: Text('4 ساعات')),
+                        ],
+                        onChanged: (v) => store.setRemindHours(v ?? 2),
+                      ),
+                    ),
                 ],
               ),
             ),

@@ -423,7 +423,7 @@ class AcademyPage extends StatelessWidget {
             _card(context, Icons.stars, 'الأئمة الاثني عشر', 'الأسماء والترتيب والآباء', 'imams',
                 const ImamsPage()),
             _card(context, 'rug', 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
-            _card(context, Icons.checklist, 'المهام اليومية', 'قائمة تنجزها كل يوم', null, const TasksPage()),
+            _card(context, Icons.checklist, 'مهام العبادة اليومية', 'قائمة تنجزها كل يوم', null, const TasksPage()),
             const Padding(
               padding: EdgeInsets.all(12),
               child: Text('المراحل القادمة تُضاف تدريجيًا: القرآن وآية الكرسي وتفاصيل الصلاة والأحكام والأخلاق.\n$_note',
@@ -766,8 +766,18 @@ class _QuizPageState extends State<QuizPage> {
   }
 }
 
-class TasksPage extends StatelessWidget {
+class TasksPage extends StatefulWidget {
   const TasksPage({super.key});
+  @override
+  State<TasksPage> createState() => _TasksPageState();
+}
+
+class _TasksPageState extends State<TasksPage> {
+  @override
+  void initState() {
+    super.initState();
+    store.p.setBool('tv|${todayKey()}', true);
+  }
 
   String _k(int i) => 'tk|${todayKey()}|$i';
 
@@ -778,7 +788,7 @@ class TasksPage extends StatelessWidget {
       builder: (context, _) {
         final done = [for (var i = 0; i < dailyTasks.length; i++) if (store.p.getBool(_k(i)) ?? false) i].length;
         return Scaffold(
-          appBar: AppBar(title: const Text('المهام اليومية')),
+          appBar: AppBar(title: const Text('مهام العبادة اليومية')),
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
