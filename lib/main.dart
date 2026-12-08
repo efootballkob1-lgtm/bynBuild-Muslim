@@ -14,6 +14,7 @@ import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
 import 'math.dart';
+import 'streak.dart';
 import 'prayer.dart';
 import 'notify.dart';
 
@@ -151,12 +152,14 @@ class Store extends ChangeNotifier {
       return;
     }
     p.setInt(_k(s, d.id), c + 1);
+    Streak.update(s);
     feedback(strong: c + 1 >= d.target);
     notifyListeners();
   }
 
   void resetItem(String s, String i) {
     p.remove(_k(s, i));
+    Streak.update(s);
     notifyListeners();
   }
 
@@ -164,6 +167,7 @@ class Store extends ChangeNotifier {
     for (final d in s.items) {
       p.remove(_k(s.id, d.id));
     }
+    Streak.update(s.id);
     notifyListeners();
   }
 
@@ -590,11 +594,11 @@ class SectionPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('تصفير العدّ'),
-        content: const Text('هل تريد تصفير عدّ هذا القسم لليوم؟'),
+        title: const Text('إعادة القسم'),
+        content: const Text('هل تريد إعادة هذا القسم إلى الصفر لهذا اليوم؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('تصفير')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('إعادة')),
         ],
       ),
     );
@@ -612,12 +616,13 @@ class SectionPage extends StatelessWidget {
             title: Text(section.title),
             actions: [
               IconButton(onPressed: store.toggleSound, icon: Icon(store.sound ? Icons.volume_up : Icons.volume_off)),
-              IconButton(onPressed: () => _confirmReset(context), icon: const Icon(Icons.restart_alt)),
+              IconButton(tooltip: 'إعادة القسم', onPressed: () => _confirmReset(context), icon: const Icon(Icons.sync)),
             ],
           ),
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              if (streakIds.contains(section.id)) StreakBadge(section.id),
               if (allDone)
                 const Card(
                   child: Padding(
@@ -630,7 +635,7 @@ class SectionPage extends StatelessWidget {
               for (final d in section.items) DhikrCard(sectionId: section.id, d: d),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text('اضغط على البطاقة للعدّ • اضغط مطولًا لتصفيرها\n$_footer',
+                child: Text('اضغط على الذكر للعدّ • اضغط مطولًا لتصفيره\n$_footer',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.6)),
               ),
@@ -750,7 +755,7 @@ class FavsPage extends StatelessWidget {
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('لم تضف شيئًا بعد. اضغط على ♡ في أي بطاقة لحفظها هنا.',
+                    child: Text('لم تضف شيئًا بعد. اضغط على ♡ في أي ذكر لحفظه هنا.',
                         textAlign: TextAlign.center, style: TextStyle(fontSize: 16)),
                   ),
                 )
@@ -809,7 +814,7 @@ class _TasbihPageState extends State<TasbihPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('السبحة'),
-        actions: [IconButton(onPressed: _reset, icon: const Icon(Icons.restart_alt))],
+        actions: [IconButton(tooltip: 'إعادة', onPressed: _reset, icon: const Icon(Icons.sync))],
       ),
       body: Column(
         children: [

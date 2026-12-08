@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
 import 'data.dart';
+import 'streak.dart';
 
 class LibraryPage extends StatefulWidget {
   const LibraryPage({super.key});
@@ -36,10 +37,11 @@ class _LibraryPageState extends State<LibraryPage> with SingleTickerProviderStat
       builder: (context, _) => ListView(
         padding: const EdgeInsets.all(12),
         children: [
+          if (id == 'duas') const StreakBadge('duas'),
           for (final d in s.items) DhikrCard(sectionId: s.id, d: d),
           const Padding(
             padding: EdgeInsets.all(12),
-            child: Text('اضغط على البطاقة للعدّ • اضغط مطولًا لتصفيرها\nالأعمال المذكورة مستحبة وليست واجبة. في المسائل الفقهية يُرجع إلى رسالة المرجع (السيد السيستاني دام ظله).',
+            child: Text('اضغط على الذكر للعدّ • اضغط مطولًا لتصفيره\nالأعمال المذكورة مستحبة وليست واجبة. في المسائل الفقهية يُرجع إلى رسالة المرجع (السيد السيستاني دام ظله).',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.6)),
           ),

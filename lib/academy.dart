@@ -2,6 +2,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'main.dart';
+import 'streak.dart';
 
 final _r = Random();
 
@@ -513,7 +514,7 @@ class _ImamsPageState extends State<ImamsPage> {
             value: hide,
             activeColor: green,
             title: const Text('وضع التسميع'),
-            subtitle: const Text('أخفِ الأسماء واضغط على البطاقة لتكشف الجواب'),
+            subtitle: const Text('أخفِ الأسماء واضغط على الاسم لتكشف الجواب'),
             onChanged: (v) => setState(() {
               hide = v;
               shown.clear();
@@ -794,10 +795,28 @@ class _TasksPageState extends State<TasksPage> {
       builder: (context, _) {
         final done = [for (var i = 0; i < dailyTasks.length; i++) if (store.p.getBool(_k(i)) ?? false) i].length;
         return Scaffold(
-          appBar: AppBar(title: const Text('مهام العبادة اليومية')),
+          appBar: AppBar(
+            title: const Text('مهام العبادة اليومية'),
+            actions: [
+              IconButton(
+                tooltip: 'إعادة القسم',
+                icon: const Icon(Icons.sync),
+                onPressed: () async {
+                  if (await confirmReset(context, 'هل تريد إعادة مهام العبادة لهذا اليوم إلى الصفر؟')) {
+                    for (var i = 0; i < dailyTasks.length; i++) {
+                      store.p.remove(_k(i));
+                    }
+                    Streak.update('tasks');
+                    store.refresh();
+                  }
+                },
+              ),
+            ],
+          ),
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
+              const StreakBadge('tasks'),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
@@ -817,6 +836,7 @@ class _TasksPageState extends State<TasksPage> {
                     title: Text(dailyTasks[i], style: const TextStyle(fontSize: 16)),
                     onChanged: (v) {
                       store.p.setBool(_k(i), v ?? false);
+                      Streak.update('tasks');
                       if (v == true) store.feedback(strong: true);
                       store.refresh();
                     },
