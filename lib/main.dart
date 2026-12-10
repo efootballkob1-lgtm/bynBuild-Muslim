@@ -13,7 +13,6 @@ import 'library.dart';
 import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
-import 'math.dart';
 import 'streak.dart';
 import 'prayer.dart';
 import 'notify.dart';
@@ -323,20 +322,6 @@ class HomePage extends StatelessWidget {
     );
   }
 
-  Widget _study(BuildContext c, Object icon, String title, String sub, Widget page, String sound) {
-    return Card(
-      margin: const EdgeInsets.symmetric(vertical: 5),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        leading: CircleAvatar(backgroundColor: const Color(0xFF1B3566), child: appIcon(icon, gold, 24)),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-        subtitle: Text(sub),
-        trailing: const Icon(Icons.chevron_left),
-        onTap: () => _open(c, page, sound),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
@@ -356,6 +341,8 @@ class HomePage extends StatelessWidget {
               () => _open(context, const LibraryPage(), 'library')),
           _TileData(Icons.mosque, 'أوقات الصلاة', 'الفجر والغروب ومنتصف الليل',
               () => _open(context, const PrayerTimesPage(), 'prayer')),
+          _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل وبيت',
+              () => _open(context, const MyTasksPage(), 'mytasks')),
           _TileData(Icons.school, 'أكاديمية المؤمن', 'تعلّم واختبر',
               () => _open(context, const AcademyPage(), 'academy')),
           _TileData('beads', 'السبحة', 'عدّاد التسبيح',
@@ -436,17 +423,6 @@ class HomePage extends StatelessWidget {
                     const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
                 _basic(context, Icons.groups, 'الأئمة الاثنا عشر', 'الأسماء والترتيب', 'imams', const ImamsPage()),
                 _basic(context, Icons.self_improvement, 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
-                const SizedBox(height: 14),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
-                  child: Text('الدراسة والتعلم', style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 2, 4, 6),
-                  child: Text('الرياضيات والمهام، وعلوم أخرى تُضاف لاحقًا', style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 13)),
-                ),
-                _study(context, Icons.functions, 'الرياضيات', 'جمع وطرح وضرب وقسمة', const MathPage(), 'math'),
-                _study(context, Icons.task_alt, 'المهام اليومية', 'دراسة وعمل وبيت', const MyTasksPage(), 'mytasks'),
               ],
             ),
           ),
@@ -971,6 +947,40 @@ class _HeaderClockState extends State<_HeaderClock> {
 
   String _two(int n) => n.toString().padLeft(2, '0');
 
+  void _months() {
+    final cur = toHijri(now).m - 1;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: navy2,
+      builder: (_) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(12),
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('الأشهر الهجرية', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
+            ),
+            for (var i = 0; i < 12; i++)
+              ListTile(
+                dense: true,
+                leading: CircleAvatar(
+                  radius: 14,
+                  backgroundColor: i == cur ? gold : const Color(0xFF1B3566),
+                  foregroundColor: i == cur ? navy : null,
+                  child: Text('${i + 1}', style: const TextStyle(fontSize: 12)),
+                ),
+                title: Text(hijriMonths[i],
+                    style: TextStyle(
+                        fontWeight: i == cur ? FontWeight.bold : FontWeight.normal, color: i == cur ? gold : null)),
+                trailing: i == cur ? const Text('الحالي', style: TextStyle(color: gold, fontSize: 12)) : null,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final h = toHijri(now);
@@ -990,8 +1000,34 @@ class _HeaderClockState extends State<_HeaderClock> {
             Text(ampm, style: const TextStyle(fontSize: 18, color: gold)),
           ],
         ),
-        Text('${weekDays[now.weekday - 1]} ${h.d} ${hijriMonths[h.m - 1]} ${h.y} هـ',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        InkWell(
+          onTap: _months,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${weekDays[now.weekday - 1]} ${h.d} ',
+                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: gold.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: gold.withOpacity(0.6)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Text(hijriMonths[h.m - 1],
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: gold)),
+                    const Icon(Icons.expand_more, color: gold, size: 18),
+                  ]),
+                ),
+                Text(' ${h.y} هـ', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+        ),
         Text('${now.day}/${now.month}/${now.year} م  •  تقويم حسابي قد يختلف يومًا عن الرؤية',
             style: TextStyle(color: dim, fontSize: 12)),
       ],

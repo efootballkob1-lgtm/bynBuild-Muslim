@@ -84,7 +84,16 @@ class StreakBadge extends StatefulWidget {
 
 class _StreakBadgeState extends State<StreakBadge> with SingleTickerProviderStateMixin {
   late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600))..repeat();
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
+  // أول دخول إلى القسم: يُعرض اللهب في أقوى حالاته (أزرق) ليرى المستخدم ما سيصل إليه، ثم يعود للصفر
+  late final bool _preview;
+
+  @override
+  void initState() {
+    super.initState();
+    _preview = !(store.p.getBool('st|${widget.id}|seen') ?? false);
+    store.p.setBool('st|${widget.id}|seen', true);
+  }
 
   @override
   void dispose() {
@@ -92,39 +101,36 @@ class _StreakBadgeState extends State<StreakBadge> with SingleTickerProviderStat
     super.dispose();
   }
 
-  Widget _spark(int k) {
-    final p = (_c.value + k / 3) % 1.0;
+  Widget _spark(int k, int level) {
+    final p = (_c.value * 1.3 + k / 5) % 1.0;
     return Positioned(
-      bottom: 14 + 30 * p,
-      left: 12.0 + k * 11 + 4 * dm.sin(p * 6.28 + k),
+      bottom: 16 + 38 * p,
+      left: 10.0 + k * 9 + 5 * dm.sin(p * 6.28 + k * 2),
       child: Opacity(
         opacity: (1 - p).clamp(0.0, 1.0).toDouble(),
         child: Container(
-          width: 4,
-          height: 4,
-          decoration: const BoxDecoration(color: Color(0xFFFFB74D), shape: BoxShape.circle),
+          width: 3.5,
+          height: 3.5,
+          decoration: BoxDecoration(
+              color: level >= 7 ? const Color(0xFF81D4FA) : const Color(0xFFFFB74D), shape: BoxShape.circle),
         ),
       ),
     );
   }
 
-  Widget _flame(bool hot, bool alive) {
-    final t = _c.value;
-    final flick = 1 + (hot ? 0.10 * dm.sin(t * 2 * dm.pi * 2) : 0.0);
-    final color = hot
-        ? Color.lerp(const Color(0xFFFF5A00), const Color(0xFFFFC107), (dm.sin(t * 2 * dm.pi * 3) + 1) / 2)!
-        : alive
-            ? const Color(0xFFB07A3A)
-            : Colors.white30;
+  Widget _flame(int level, bool lit, bool alive, bool sparks) {
     return SizedBox(
-      width: 48,
-      height: 48,
+      width: 56,
+      height: 62,
       child: Stack(
-        alignment: Alignment.center,
+        alignment: Alignment.bottomCenter,
         children: [
-          if (hot)
-            for (var k = 0; k < 3; k++) _spark(k),
-          Transform.scale(scale: flick, child: Icon(Icons.local_fire_department, size: 40, color: color)),
+          Opacity(
+            opacity: lit || !alive ? 1.0 : 0.55,
+            child: CustomPaint(size: const Size(56, 62), painter: _FlamePainter(_c.value, level, lit || alive)),
+          ),
+          if (sparks)
+            for (var k = 0; k < (level >= 7 ? 5 : 3); k++) _spark(k, level),
         ],
       ),
     );
@@ -139,27 +145,40 @@ class _StreakBadgeState extends State<StreakBadge> with SingleTickerProviderStat
         final done = Streak.doneToday(widget.id);
         final alive = n > 0;
         final hot = done && alive;
-        final title = alive ? 'سلسلتك: ${daysText(n)}' : 'ابدأ سلسلتك اليوم';
-        final sub = hot
-            ? 'أحسنت، حافظ عليها غدًا'
+        final level = _preview ? 7 : n.clamp(1, 7).toInt();
+        final title = _preview
+            ? 'هذا ما ستصل إليه!'
             : alive
-                ? 'أتمم هذا القسم اليوم لتحافظ عليها'
-                : 'أتمم هذا القسم كل يوم لتشتعل سلسلتك';
+                ? 'سلسلتك: ${daysText(n)}'
+                : 'ابدأ سلسلتك اليوم';
+        final sub = _preview
+            ? 'بعد 7 أيام متتالية يصير اللهب أزرق ملتهبًا'
+            : hot
+                ? 'أحسنت، حافظ عليها غدًا'
+                : alive
+                    ? 'أتمم هذا القسم اليوم لتحافظ عليها'
+                    : 'أتمم هذا القسم كل يوم لتشتعل سلسلتك';
+        final fire = _preview || hot;
+        final blue = level >= 7 && fire;
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              colors: hot
-                  ? const [Color(0xFF3A1A0A), Color(0xFF1B3566)]
-                  : const [Color(0xFF1B2A44), Color(0xFF1B3566)],
+              colors: blue
+                  ? const [Color(0xFF0D2A5C), Color(0xFF1B3566)]
+                  : fire
+                      ? const [Color(0xFF3A1A0A), Color(0xFF1B3566)]
+                      : const [Color(0xFF1B2A44), Color(0xFF1B3566)],
             ),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: hot ? const Color(0xFFFF8A00) : Colors.white24),
+            border: Border.all(
+                color: blue ? const Color(0xFF4FC3F7) : fire ? const Color(0xFFFF8A00) : Colors.white24),
           ),
           child: Row(
             children: [
-              AnimatedBuilder(animation: _c, builder: (_, __) => _flame(hot, alive)),
+              AnimatedBuilder(
+                  animation: _c, builder: (_, __) => _flame(level, fire, alive && !_preview, fire)),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -169,7 +188,7 @@ class _StreakBadgeState extends State<StreakBadge> with SingleTickerProviderStat
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.bold,
-                            color: hot ? const Color(0xFFFFB74D) : null)),
+                            color: blue ? const Color(0xFF81D4FA) : fire ? const Color(0xFFFFB74D) : null)),
                     Text(sub, style: const TextStyle(fontSize: 12, color: Color(0xFF9FB2D8))),
                   ],
                 ),
@@ -180,4 +199,85 @@ class _StreakBadgeState extends State<StreakBadge> with SingleTickerProviderStat
       },
     );
   }
+}
+
+const _outer = [
+  Color(0xFFE53935),
+  Color(0xFFFF6D00),
+  Color(0xFFD50000),
+  Color(0xFFE64A19),
+  Color(0xFFFF5722),
+  Color(0xFFFF3D00),
+  Color(0xFF1565C0),
+];
+const _inner = [
+  Color(0xFFFF9800),
+  Color(0xFFFFC107),
+  Color(0xFFFF6D00),
+  Color(0xFFFFAB00),
+  Color(0xFFFFEB3B),
+  Color(0xFFFFF176),
+  Color(0xFF4FC3F7),
+];
+const _tongues = [1, 2, 2, 3, 3, 4, 5];
+const _scale = [0.55, 0.65, 0.75, 0.82, 0.9, 0.96, 1.0];
+
+/// لهب مرسوم: ألسنة تتمايل يمينًا ويسارًا ويتغير شكلها مع الزمن
+class _FlamePainter extends CustomPainter {
+  _FlamePainter(this.t, this.level, this.on);
+  final double t;
+  final int level;
+  final bool on;
+
+  Path _tongue(double cx, double bw, double h, double sway, double bulge, double bottom) {
+    final p = Path();
+    p.moveTo(cx - bw, bottom);
+    p.cubicTo(cx - bw * (1.1 + 0.3 * bulge) + sway * 0.2, bottom - h * 0.45, cx - bw * 0.3 + sway * 0.7,
+        bottom - h * 0.75, cx + sway, bottom - h);
+    p.cubicTo(cx + bw * 0.3 + sway * 0.7, bottom - h * 0.7, cx + bw * (1.1 - 0.3 * bulge) + sway * 0.2,
+        bottom - h * 0.4, cx + bw, bottom);
+    p.quadraticBezierTo(cx, bottom + bw * 0.5, cx - bw, bottom);
+    p.close();
+    return p;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lv = level.clamp(1, 7).toInt() - 1;
+    final n = _tongues[lv];
+    final sc = _scale[lv];
+    final w = size.width;
+    final bottom = size.height - 4;
+    final tau = 2 * dm.pi;
+    final outer = on ? _outer[lv] : const Color(0xFF6B7690);
+    final inner = on ? _inner[lv] : const Color(0xFF8E9AB5);
+    final spacing = w * 0.16;
+    canvas.drawCircle(
+      Offset(w / 2, bottom - size.height * 0.3 * sc),
+      w * 0.30 * sc + 6,
+      Paint()
+        ..color = outer.withOpacity(on ? 0.35 : 0.08)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
+    for (var i = 0; i < n; i++) {
+      final off = i - (n - 1) / 2;
+      final mid = n == 1 ? 0.0 : off.abs() / ((n - 1) / 2);
+      final cx = w / 2 + off * spacing + dm.sin(t * tau + i * 1.7) * w * 0.03;
+      final h = size.height * 0.88 * sc * (1 - 0.35 * mid) * (1 + 0.09 * dm.sin(t * tau * 2 + i * 2.1));
+      final sway = w * 0.13 * dm.sin(t * tau * (1.0 + 0.35 * i) + i * 1.3) * (0.6 + 0.4 * (1 - mid));
+      final bulge = dm.sin(t * tau * 2.3 + i);
+      final bw = w * 0.15 * sc * (1 - 0.25 * mid) + w * 0.03;
+      canvas.drawPath(_tongue(cx, bw, h, sway, bulge, bottom), Paint()..color = outer);
+      canvas.drawPath(_tongue(cx, bw * 0.6, h * 0.62, sway * 0.7, bulge, bottom), Paint()..color = inner);
+    }
+    if (lv == 6 && on) {
+      canvas.drawPath(
+        _tongue(w / 2, w * 0.07, size.height * 0.34, dm.sin(t * tau * 3) * w * 0.05, 0, bottom),
+        Paint()..color = const Color(0xFFE1F5FE),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FlamePainter o) => o.t != t || o.level != level || o.on != on;
 }

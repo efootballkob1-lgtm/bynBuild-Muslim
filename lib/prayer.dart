@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'main.dart';
 import 'hijri.dart';
-import 'math.dart' show parseNum;
 
 class City {
   const City(this.name, this.lat, this.lng);
@@ -588,4 +587,21 @@ class _PrayerTimesPageState extends State<PrayerTimesPage> {
       body: body,
     );
   }
+}
+
+double? parseNum(String s) {
+  const ar = '٠١٢٣٤٥٦٧٨٩';
+  final o = StringBuffer();
+  for (final r in s.trim().runes) {
+    final c = String.fromCharCode(r);
+    final i = ar.indexOf(c);
+    if (i >= 0) {
+      o.write(i);
+    } else if (c == ',' || c == '،' || c == '٫') {
+      o.write('.');
+    } else {
+      o.write(c);
+    }
+  }
+  return double.tryParse(o.toString());
 }

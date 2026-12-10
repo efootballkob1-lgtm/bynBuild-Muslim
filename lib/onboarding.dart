@@ -13,65 +13,39 @@ class _Slide {
   final Object icon;
   final String title, body;
   final List<_Row> rows;
-  const _Slide(this.icon, this.title, this.body, [this.rows = const []]);
+  final bool cards;
+  const _Slide(this.icon, this.title, this.body, [this.rows = const [], this.cards = false]);
 }
 
 final _slides = <_Slide>[
   const _Slide(Icons.auto_awesome, 'أهلًا بك في «زاد المؤمن»',
       'رفيقك اليومي في العبادات والمستحبات. سنعرّفك بالتطبيق في دقيقة واحدة.'),
   const _Slide(Icons.swipe, 'شريط الأقسام',
-      'في أعلى الصفحة الرئيسية شريط مربعات يتحرك من اليمين إلى اليسار. اضغط على أي مربع لتدخل القسم، ولمسه بإصبعك يوقفه لتمرّره بيدك.\n\nسنشرح الأقسام الآن بالترتيب: أوقات الصلاة، أعمال الصلاة، أعمال ما قبل النوم، الأذكار، أعمال يوم الجمعة، المكتبة، السبحة، المفضلة، ثم الأساسيات والدراسة والإعدادات.'),
-  const _Slide(Icons.mosque, 'أوقات الصلاة', 'مربع «أوقات الصلاة» في الشريط:', [
-    _Row(Icons.my_location, 'موقعك تلقائيًا', 'اضغط «تحديد موقعي» واسمح للتطبيق، أو اختر مدينتك من القائمة'),
-    _Row(Icons.tune, 'ضبط الأوقات', 'من أيقونة الإعدادات: طريقة الحساب ومنتصف الليل وتعديل الدقائق لكل صلاة'),
-    _Row(Icons.schedule, 'ثمانية أوقات', 'الفجر والشروق والظهر والعصر والغروب والمغرب والعشاء ومنتصف الليل'),
-    _Row(Icons.timer, 'العدّ التنازلي', 'يظهر الوقت المتبقي على الصلاة القادمة'),
-    _Row(Icons.calendar_month, 'تتغير مع الفصول', 'تُحسب لكل يوم، وتستطيع تصفّح الأيام القادمة'),
-  ]),
-  const _Slide(Icons.view_carousel, 'أعمال الصلاة', 'مربعان في الشريط:', [
-    _Row(Icons.water_drop, 'أعمال ما قبل الصلاة', 'الوضوء والأذان والإقامة'),
-    _Row('rug', 'أعمال ما بعد الصلاة', 'التعقيبات وتسبيح الزهراء والسنن'),
-  ]),
-  const _Slide(Icons.bedtime, 'أعمال ما قبل النوم',
-      'مربع «أعمال ما قبل النوم» في الشريط: سور وأذكار تقرؤها قبل أن تنام.'),
-  const _Slide(Icons.wb_twilight, 'الأذكار',
-      'مربع «أذكار الصباح والمساء» في الشريط: أذكار يومية يسيرة تقرؤها صباحًا ومساءً.'),
-  const _Slide(Icons.groups, 'أعمال يوم الجمعة',
-      'مربع «أعمال يوم الجمعة» في الشريط: الغسل والصلاة على محمد وآله والزيارة.'),
-  const _Slide(Icons.auto_stories, 'المكتبة',
-      'مربع «مكتبة الأدعية والأحاديث» في الشريط. داخلها قسمان: الأدعية، والأحاديث، ويظهر في المربع كم أنجزت منها.'),
-  const _Slide('beads', 'السبحة',
-      'مربع «السبحة» في الشريط: عدّاد تسبيح بصوت هادئ، وفيه تسبيح الزهراء عليها السلام.'),
-  const _Slide(Icons.handyman, 'الأدوات', 'في الأقسام أدوات تساعدك:', [
-    _Row(Icons.favorite, 'أداة التفضيل', 'اضغط ♡ على الذكر ليُحفظ في قسم «المفضلة» في الشريط'),
-    _Row(Icons.sync, 'أداة الإعادة', 'السهمان الدائريان في أعلى القسم يعيدان القسم الذي دخلته إلى الصفر، وتوجد أيضًا في المهام'),
-    _Row(Icons.local_fire_department, 'سلسلة الأيام', 'أتمم القسم كل يوم لتشتعل سلسلتك، وتنقطع إذا فاتك يوم. تعمل في أعمال ما قبل الصلاة وبعدها، وقبل النوم، والأذكار، ومهام العبادة، والأدعية'),
-  ]),
-  const _Slide(Icons.foundation, 'الأساسيات',
-      'تحت الشريط قسم «الأساسيات»: حفظ أصول الدين، وفروع الدين، والأئمة الاثني عشر، وكيفية الصلاة. وفي أعلى كل صفحة منها زر «الاختبار» لتختبر نفسك. ابدأ بها ثم تدرّج.'),
-  _Slide(Icons.emoji_events, 'مستويات الاختبار',
-      'لكل درس 5 مراحل بصعوبة متدرجة. اجتز المرحلة بـ 4 إجابات صحيحة من 5 لتنال المستوى التالي. تبدأ «مبتدئًا».', [
-    for (var i = 1; i <= 5; i++)
-      _Row(rankIcons[i], '${ranks[i]} — المرحلة $i',
-          ['أسئلة سهلة', 'أسئلة متوسطة', 'أسئلة صعبة', 'أسئلة صعبة جدًا', 'أسئلة الخبراء'][i - 1], rankColors[i]),
-  ]),
-  const _Slide(Icons.checklist, 'مهام العبادة اليومية',
-      'قسم مستقل: ادخل مربع «أكاديمية المؤمن» في الشريط، ثم اختر «مهام العبادة اليومية»، وعلّم ما أنجزته اليوم. تُصفَّر تلقائيًا كل يوم.'),
-  const _Slide(Icons.school, 'الدراسة والتعلم',
-      'تحت «الأساسيات» قسم «الدراسة والتعلم»، وهو يضم قسمين: الرياضيات والمهام اليومية. وستُضاف إليه علوم أخرى في التحديثات القادمة.'),
-  const _Slide(Icons.functions, 'الرياضيات', 'في قسم «الدراسة والتعلم»، دروس بسيطة من الأسهل إلى الأصعب:', [
-    _Row(Icons.add, 'الجمع والطرح', 'طريقة الحمل في الجمع، وأمثلة بأعداد تكبر في الطرح'),
-    _Row(Icons.close, 'الضرب', 'جدول الضرب من 1 إلى 12 وحيل سريعة'),
-    _Row(Icons.horizontal_split, 'القسمة', 'طويلة وعشرية وصحيحة بخطوات واضحة'),
-    _Row(Icons.edit, 'التدريب', 'بعد كل درس تدريبات بأربعة مستويات مع صوت للصح والخطأ'),
-  ]),
-  const _Slide(Icons.task_alt, 'المهام اليومية', 'تجدها في قسم «الدراسة والتعلم» لتكتب مهامك أنت:', [
-    _Row(Icons.edit_note, 'اكتب مهامك', 'اضغط «مهمة جديدة» واكتب ما تريد، واختر: دراسة أو عمل أو بيت أو أخرى'),
-    _Row(Icons.check_circle, 'علّم ما أنجزته', 'تبقى مهامك محفوظة وتُصفَّر العلامات كل يوم'),
-    _Row(Icons.notifications_active, 'تذكير في الهاتف', 'إن بقيت مهمة غير مكتملة، أو لم تكتب أي مهمة، يصلك إشعار بعد خروجك من التطبيق'),
-  ]),
-  const _Slide(Icons.settings, 'الإعدادات',
-      'قسم الإعدادات من أيقونة الترس في أعلى الصفحة: تشغيل الأصوات والاهتزاز، وتذكير المهام، ورقم الإصدار، وإعادة هذا الشرح متى شئت.'),
+      'في أعلى الصفحة الرئيسية شريط مربعات يتحرك من اليمين إلى اليسار. اضغط على أي مربع لتدخل القسم، ولمسه بإصبعك يوقفه لتمرّره بيدك.\n\nسنشرح الأقسام الآن، كل صفحة بثلاثة أقسام.'),
+  const _Slide(Icons.mosque, 'الأقسام (1 من 5)', '', [
+    _Row(Icons.mosque, 'أوقات الصلاة', 'ثمانية أوقات بموقعك، مع عدّ تنازلي وضبط بالدقائق.', Color(0xFF4FC3F7)),
+    _Row('rug', 'أعمال الصلاة', 'مربعان: أعمال ما قبل الصلاة وأعمال ما بعدها.', Color(0xFF66BB6A)),
+    _Row(Icons.bedtime, 'أعمال ما قبل النوم', 'سور وأذكار تقرؤها قبل أن تنام.', Color(0xFF9575CD)),
+  ], true),
+  const _Slide(Icons.wb_twilight, 'الأقسام (2 من 5)', '', [
+    _Row(Icons.wb_twilight, 'الأذكار', 'أذكار الصباح والمساء اليومية.', Color(0xFFFFB74D)),
+    _Row(Icons.groups, 'أعمال يوم الجمعة', 'الغسل والصلاة على محمد وآله والزيارة.', Color(0xFF4DB6AC)),
+    _Row(Icons.auto_stories, 'المكتبة', 'الأدعية والأحاديث في قسمين.', Color(0xFFF06292)),
+  ], true),
+  const _Slide(Icons.handyman, 'الأقسام (3 من 5)', '', [
+    _Row('beads', 'السبحة', 'عدّاد تسبيح بصوت هادئ.', Color(0xFF4DD0E1)),
+    _Row(Icons.favorite, 'المفضلة', 'تجد فيها كل ما حفظته بأداة ♡.', Color(0xFFFF6B6B)),
+    _Row(Icons.handyman, 'الأدوات', '♡ للتفضيل، والسهمان الدائريان لإعادة القسم، واللهب لسلسلة الأيام.', Color(0xFFFFD54F)),
+  ], true),
+  const _Slide(Icons.foundation, 'الأقسام (4 من 5)', '', [
+    _Row(Icons.foundation, 'الأساسيات', 'أصول الدين وفروع الدين والأئمة وكيفية الصلاة، وفي أعلى كل صفحة اختبار.', Color(0xFF64B5F6)),
+    _Row(Icons.emoji_events, 'مستويات الاختبار', 'خمس مراحل، تجتاز المرحلة بـ 4 من 5 لتنال المستوى التالي.', Color(0xFFFFD54F)),
+    _Row(Icons.checklist, 'مهام العبادة اليومية', 'من الأكاديمية: علّم ما أنجزته اليوم، وتُصفَّر كل يوم.', Color(0xFF81C784)),
+  ], true),
+  const _Slide(Icons.task_alt, 'الأقسام (5 من 5)', '', [
+    _Row(Icons.task_alt, 'المهام اليومية', 'مربع في الشريط لمهامك: دراسة وعمل وبيت، مع تذكير في الهاتف.', Color(0xFFFFB74D)),
+    _Row(Icons.settings, 'الإعدادات', 'الأصوات والاهتزاز وتذكير المهام والإصدارات وإعادة هذا الشرح.', Color(0xFFB0BEC5)),
+  ], true),
 ];
 
 class OnboardingPage extends StatefulWidget {
@@ -126,6 +100,41 @@ class _OnboardingPageState extends State<OnboardingPage> {
         ),
       );
 
+  Widget _cardW(_Row r) => Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [r.color.withOpacity(0.22), r.color.withOpacity(0.06)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: r.color.withOpacity(0.75), width: 1.4),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: r.color.withOpacity(0.2),
+                border: Border.all(color: r.color, width: 2),
+              ),
+              child: Center(child: appIcon(r.icon, r.color, 32)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(r.title, style: TextStyle(color: r.color, fontWeight: FontWeight.bold, fontSize: 18)),
+                  const SizedBox(height: 3),
+                  Text(r.text, style: const TextStyle(fontSize: 13.5, height: 1.55, color: Color(0xFFDCE6FA))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final s = _slides[i];
@@ -153,7 +162,16 @@ class _OnboardingPageState extends State<OnboardingPage> {
                   child: SingleChildScrollView(
                     key: ValueKey(i),
                     child: Column(
-                      children: [
+                      children: s.cards
+                          ? [
+                              const SizedBox(height: 8),
+                              Text(s.title,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(color: gold, fontSize: 22, fontWeight: FontWeight.bold)),
+                              const SizedBox(height: 16),
+                              for (final r in s.rows) _cardW(r),
+                            ]
+                          : [
                         const SizedBox(height: 12),
                         Container(
                           width: 96,
