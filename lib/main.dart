@@ -71,6 +71,7 @@ class Sounds {
   }
 
   static Future<void> wrong() => _fxPlay(_fx, 'wrong');
+  static Future<void> alarm() => _fxPlay(_fx, 'alarm');
   static Future<void> bannerIn() => _fxPlay(_ban, 'banner_in');
   static Future<void> bannerOut() => _fxPlay(_ban, 'banner_out');
 
@@ -201,6 +202,7 @@ Future<void> main() async {
   await Sounds.init();
   store = Store(await SharedPreferences.getInstance());
   await Notifier.init();
+  migrateNames();
   WidgetsBinding.instance.addObserver(_LifeObserver());
   final seen = store.p.getBool('onboarded') ?? false;
   runApp(App(home: seen ? const HomeGate() : const OnboardingPage()));
