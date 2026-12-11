@@ -14,6 +14,8 @@ import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
 import 'streak.dart';
+import 'guard.dart';
+import 'names.dart';
 import 'prayer.dart';
 import 'notify.dart';
 
@@ -153,6 +155,19 @@ class Store extends ChangeNotifier {
     p.setInt(_k(s, d.id), c + 1);
     Streak.update(s);
     feedback(strong: c + 1 >= d.target);
+    notifyListeners();
+  }
+
+  void undoTaps(String s, List<String> ids) {
+    for (final id in ids) {
+      final c = count(s, id);
+      if (c > 1) {
+        p.setInt(_k(s, id), c - 1);
+      } else {
+        p.remove(_k(s, id));
+      }
+    }
+    Streak.update(s);
     notifyListeners();
   }
 
@@ -339,6 +354,8 @@ class HomePage extends StatelessWidget {
           _TileData(Icons.auto_stories, 'مكتبة الأدعية والأحاديث',
               '${store.doneCount(lib1) + store.doneCount(lib2)}/${lib1.items.length + lib2.items.length}',
               () => _open(context, const LibraryPage(), 'library')),
+          _TileData(Icons.auto_awesome, 'أسماء الله الحسنى', '99 اسمًا',
+              () => _open(context, const NamesPage(), 'names')),
           _TileData(Icons.mosque, 'أوقات الصلاة', 'الفجر والغروب ومنتصف الليل',
               () => _open(context, const PrayerTimesPage(), 'prayer')),
           _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل وبيت',
@@ -650,7 +667,11 @@ class DhikrCard extends StatelessWidget {
       margin: const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => store.tap(sectionId, d),
+        onTap: () {
+          if (Guard.tap(context, sectionId, item: d.id, onViolation: (ids) => store.undoTaps(sectionId, ids))) {
+            store.tap(sectionId, d);
+          }
+        },
         onLongPress: () => store.resetItem(sectionId, d.id),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
@@ -719,6 +740,11 @@ class FavsPage extends StatelessWidget {
         final cards = <Widget>[];
         for (final k in store.favs) {
           final parts = k.split('|');
+          if (parts[0] == 'names') {
+            final ni = int.tryParse(parts[1].substring(1));
+            if (ni != null && ni >= 0 && ni < nameList.length) cards.add(NameFavCard(ni));
+            continue;
+          }
           final s = findSection(parts[0]);
           if (s == null) continue;
           for (final d in s.items) {
@@ -763,7 +789,21 @@ class _TasbihPageState extends State<TasbihPage> {
         total = 0;
       });
 
+  void _undo(int k) => setState(() {
+        if (zahra) {
+          var c = count - k;
+          while (c < 0 && stage > 0) {
+            stage--;
+            c += stages[stage].$2;
+          }
+          count = c < 0 ? 0 : c;
+        } else {
+          total = total - k < 0 ? 0 : total - k;
+        }
+      });
+
   void _tap() {
+    if (!Guard.tap(context, 'tasbih', onViolation: (items) => _undo(items.length))) return;
     setState(() {
       if (zahra) {
         if (stage >= stages.length) return;
