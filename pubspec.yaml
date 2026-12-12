@@ -1,7 +1,7 @@
 name: azkar_app
 description: زاد المؤمن - العبادات والمستحبات
 publish_to: none
-version: 2.7.2+22
+version: 2.8.0+23
 
 environment:
   sdk: '>=3.5.0 <4.0.0'
@@ -14,6 +14,7 @@ dependencies:
   flutter_local_notifications: ^19.0.0
   timezone: ^0.10.0
   geolocator: ^13.0.2
+  share_plus: ^10.1.4
 
 flutter:
   uses-material-design: true

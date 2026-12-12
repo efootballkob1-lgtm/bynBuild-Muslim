@@ -14,6 +14,7 @@ import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
 import 'streak.dart';
+import 'stats.dart';
 import 'guard.dart';
 import 'names.dart';
 import 'prayer.dart';
@@ -113,6 +114,12 @@ class Store extends ChangeNotifier {
   bool get remind => p.getBool('remind') ?? true;
   int get remindHours => p.getInt('remindHours') ?? 2;
 
+  double get fontScale => p.getDouble('fs') ?? 1.0;
+  void setFontScale(double v) {
+    p.setDouble('fs', v);
+    notifyListeners();
+  }
+
   void setRemind(bool v) {
     p.setBool('remind', v);
     if (!v) Notifier.clear();
@@ -154,6 +161,7 @@ class Store extends ChangeNotifier {
       return;
     }
     p.setInt(_k(s, d.id), c + 1);
+    Hist.add(1);
     Streak.update(s);
     feedback(strong: c + 1 >= d.target);
     notifyListeners();
@@ -168,6 +176,7 @@ class Store extends ChangeNotifier {
         p.remove(_k(s, id));
       }
     }
+    Hist.add(-ids.length);
     Streak.update(s);
     notifyListeners();
   }
@@ -203,6 +212,8 @@ Future<void> main() async {
   store = Store(await SharedPreferences.getInstance());
   await Notifier.init();
   migrateNames();
+  Hist.prune();
+  Notifier.syncPrayer();
   WidgetsBinding.instance.addObserver(_LifeObserver());
   final seen = store.p.getBool('onboarded') ?? false;
   runApp(App(home: seen ? const HomeGate() : const OnboardingPage()));
@@ -218,6 +229,7 @@ class _LifeObserver extends WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
       Notifier.clear();
+      Notifier.syncPrayer();
     } else if (s == AppLifecycleState.paused) {
       Notifier.sync();
     }
@@ -654,7 +666,7 @@ class DhikrCard extends StatelessWidget {
             TextSpan(text: '$label: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
             TextSpan(text: v),
           ]),
-          style: const TextStyle(fontSize: 13, height: 1.6, color: Color(0xFFC9D6F2)),
+          style: TextStyle(fontSize: 13 * store.fontScale, height: 1.6, color: const Color(0xFFC9D6F2)),
         ),
       );
 
@@ -695,7 +707,7 @@ class DhikrCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
                 ),
-              Text(d.text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, height: 2)),
+              Text(d.text, textAlign: TextAlign.center, style: TextStyle(fontSize: 21 * store.fontScale, height: 2)),
               const SizedBox(height: 8),
               if (d.meaning.isNotEmpty) _meta('المعنى', d.meaning),
               if (d.note.isNotEmpty) _meta('ملاحظة', d.note),
@@ -805,7 +817,11 @@ class _TasbihPageState extends State<TasbihPage> {
       });
 
   void _tap() {
-    if (!Guard.tap(context, 'tasbih', onViolation: (items) => _undo(items.length))) return;
+    if (!Guard.tap(context, 'tasbih', onViolation: (items) {
+      _undo(items.length);
+      Hist.add(-items.length);
+    })) return;
+    Hist.add(1);
     setState(() {
       if (zahra) {
         if (stage >= stages.length) return;

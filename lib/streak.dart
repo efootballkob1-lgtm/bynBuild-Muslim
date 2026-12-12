@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'main.dart';
 import 'data.dart';
 import 'academy.dart';
+import 'stats.dart';
 
 /// الأقسام التي لها سلسلة أيام (أعمال الجمعة والأحاديث بلا سلسلة)
 const streakIds = ['before', 'after', 'sleep', 'azkar', 'duas', 'tasks'];
@@ -67,10 +68,12 @@ class Streak {
       store.p.setString('st|$id|pd', d ?? '');
       store.p.setInt('st|$id|n', d == _yest ? n + 1 : 1);
       store.p.setString('st|$id|d', todayKey());
+      Hist.markDone(id, true);
     } else if (!done && d == todayKey()) {
       // أُعيد القسم بعد إتمامه: يرجع العدّاد كما كان قبل اليوم
       store.p.setInt('st|$id|n', store.p.getInt('st|$id|pn') ?? 0);
       store.p.setString('st|$id|d', store.p.getString('st|$id|pd') ?? '');
+      Hist.markDone(id, false);
     }
   }
 }
@@ -281,3 +284,19 @@ class _FlamePainter extends CustomPainter {
   @override
   bool shouldRepaint(_FlamePainter o) => o.t != t || o.level != level || o.on != on;
 }
+
+/// لهب ثابت للبطاقات (بلا حركة)
+class FlameView extends StatelessWidget {
+  const FlameView({super.key, required this.level, required this.lit, this.scale = 1});
+  final int level;
+  final bool lit;
+  final double scale;
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 56 * scale,
+        height: 62 * scale,
+        child: CustomPaint(painter: _FlamePainter(0.2, level, lit)),
+      );
+}
+
+Color flameColor(int n) => n <= 0 ? Colors.white30 : _outer[n.clamp(1, 7).toInt() - 1];
