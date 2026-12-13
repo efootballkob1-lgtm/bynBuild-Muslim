@@ -35,7 +35,7 @@ final _slides = <_Slide>[
   const _Slide(Icons.auto_awesome, 'الأقسام (3 من 5)', '', [
     _Row(Icons.auto_awesome, 'أسماء الله الحسنى', 'تسعة وتسعون اسمًا، اسم في كل بطاقة تقلّبها بالسحب، وفهرس للقفز.', Color(0xFFFFD54F)),
     _Row(Icons.favorite, 'المفضلة', 'تجد فيها كل ما حفظته بأداة ♡.', Color(0xFFFFD54F)),
-    _Row('beads', 'السبحة', 'عدّاد تسبيح بصوت هادئ.', Color(0xFF4DD0E1)),
+    _Row('beads', 'السبحة', 'دائرة حول الذكر تمتلئ بنقاط زرقاء متوهجة مع كل ضغطة.', Color(0xFF4DD0E1)),
   ], true),
   const _Slide(Icons.foundation, 'الأقسام (4 من 5)', '', [
     _Row(Icons.foundation, 'الأساسيات', 'أصول الدين وفروع الدين والأئمة وكيفية الصلاة، وفي أعلى كل صفحة اختبار.', Color(0xFF81C784)),

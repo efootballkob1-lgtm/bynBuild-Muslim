@@ -14,6 +14,7 @@ import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
 import 'streak.dart';
+import 'tasbih_fx.dart';
 import 'stats.dart';
 import 'guard.dart';
 import 'names.dart';
@@ -788,7 +789,7 @@ class TasbihPage extends StatefulWidget {
   State<TasbihPage> createState() => _TasbihPageState();
 }
 
-class _TasbihPageState extends State<TasbihPage> {
+class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateMixin {
   static const stages = [
     ('اللَّهُ أَكْبَرُ', 34),
     ('الْحَمْدُ لِلَّهِ', 33),
@@ -797,24 +798,94 @@ class _TasbihPageState extends State<TasbihPage> {
   bool zahra = true;
   int stage = 0, count = 0, total = 0;
 
+  // حالة الدائرة المرئية: تتأخر ثانية عن العدّ لأنها تمتلئ عند وصول النقاط
+  int vStage = 0, vFilled = 0, _flashUntil = 0;
+  final List<FxDot> _dots = [];
+  Offset? _lastTap;
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 1))
+    ..addListener(_onFrame);
+
+  int _now() => DateTime.now().millisecondsSinceEpoch;
+  bool get _fx => store.p.getBool('fx') ?? true;
+  int get _limit => zahra ? (vStage < stages.length ? stages[vStage].$2 : 1) : 1000;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _syncRing() {
+    _dots.clear();
+    vStage = zahra ? stage : 0;
+    vFilled = zahra ? count : total % 1000;
+  }
+
+  void _arrive() {
+    if (zahra && vStage >= stages.length) return;
+    vFilled++;
+    if (vFilled >= _limit) {
+      _flashUntil = _now() + 600;
+      if (zahra) vStage++;
+      vFilled = 0;
+      if (!_c.isAnimating) _c.repeat();
+    }
+  }
+
+  void _onFrame() {
+    final now = _now();
+    final done = _dots.where((d) => now - d.start >= d.dur).toList();
+    if (done.isNotEmpty) {
+      _dots.removeWhere((d) => now - d.start >= d.dur);
+      for (var i = 0; i < done.length; i++) {
+        _arrive();
+      }
+    }
+    if (_dots.isEmpty && now >= _flashUntil && _c.isAnimating) _c.stop();
+  }
+
+  void _spawn() {
+    if (!_fx || _dots.length >= 12) {
+      _arrive();
+      return;
+    }
+    final rnd = math.Random();
+    final lim = _limit;
+    final frac = ((vFilled + _dots.length + 1) / lim).clamp(0.0, 1.0).toDouble();
+    final ang = -math.pi / 2 + 2 * math.pi * frac;
+    const c = Offset(140, 140);
+    final p3 = c + Offset(math.cos(ang), math.sin(ang)) * 132;
+    final p0 = _lastTap ?? c;
+    final d = p3 - p0;
+    final perp = Offset(-d.dy, d.dx) / (d.distance + 0.001);
+    final p1 = p0 + d * 0.33 + perp * (rnd.nextDouble() * 120 - 60);
+    final p2 = p0 + d * 0.66 + perp * (rnd.nextDouble() * 120 - 60);
+    _dots.add(FxDot(p0, p1, p2, p3, _now(), 1000 + rnd.nextInt(500), rnd.nextDouble() * 6.28));
+    if (!_c.isAnimating) _c.repeat();
+  }
+
   void _reset() => setState(() {
         stage = 0;
         count = 0;
         total = 0;
+        _syncRing();
       });
 
-  void _undo(int k) => setState(() {
-        if (zahra) {
-          var c = count - k;
-          while (c < 0 && stage > 0) {
-            stage--;
-            c += stages[stage].$2;
-          }
-          count = c < 0 ? 0 : c;
-        } else {
-          total = total - k < 0 ? 0 : total - k;
+  void _undo(int k) {
+    setState(() {
+      if (zahra) {
+        var c = count - k;
+        while (c < 0 && stage > 0) {
+          stage--;
+          c += stages[stage].$2;
         }
-      });
+        count = c < 0 ? 0 : c;
+      } else {
+        total = total - k < 0 ? 0 : total - k;
+      }
+      _syncRing();
+    });
+  }
 
   void _tap() {
     if (!Guard.tap(context, 'tasbih', onViolation: (items) {
@@ -822,9 +893,13 @@ class _TasbihPageState extends State<TasbihPage> {
       Hist.add(-items.length);
     })) return;
     Hist.add(1);
+    var counted = true;
     setState(() {
       if (zahra) {
-        if (stage >= stages.length) return;
+        if (stage >= stages.length) {
+          counted = false;
+          return;
+        }
         count++;
         final last = count >= stages[stage].$2;
         store.feedback(strong: last);
@@ -837,14 +912,17 @@ class _TasbihPageState extends State<TasbihPage> {
         store.feedback(strong: total % 33 == 0);
       }
     });
+    if (counted) _spawn();
   }
 
   @override
   Widget build(BuildContext context) {
     final finished = zahra && stage >= stages.length;
-    final label = zahra ? (finished ? 'تقبّل الله' : stages[stage].$1) : 'عدّاد حر';
+    final now = _now();
+    final flash = ((_flashUntil - now) / 600).clamp(0.0, 1.0).toDouble();
+    final vDone = zahra && vStage >= stages.length;
+    final progress = (flash > 0 || vDone) ? 1.0 : vFilled / _limit;
     final big = zahra ? (finished ? '✓' : '$count') : '$total';
-    final sub = zahra && !finished ? 'من ${stages[stage].$2}' : '';
     return Scaffold(
       appBar: AppBar(
         title: const Text('السبحة'),
@@ -863,6 +941,7 @@ class _TasbihPageState extends State<TasbihPage> {
                   zahra = true;
                   stage = 0;
                   count = 0;
+                  _syncRing();
                 }),
               ),
               ChoiceChip(
@@ -871,33 +950,70 @@ class _TasbihPageState extends State<TasbihPage> {
                 onSelected: (_) => setState(() {
                   zahra = false;
                   total = 0;
+                  _syncRing();
                 }),
               ),
             ],
           ),
-          const SizedBox(height: 24),
-          Text(label, style: const TextStyle(fontSize: 30, color: gold, fontWeight: FontWeight.bold)),
           Expanded(
             child: Center(
-              child: GestureDetector(
-                onTap: _tap,
-                child: Container(
-                  width: 240,
-                  height: 240,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const RadialGradient(colors: [Color(0xFF1B3566), navy2]),
-                    border: Border.all(color: gold, width: 3),
-                    boxShadow: [BoxShadow(color: gold.withOpacity(0.25), blurRadius: 24)],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(big, style: const TextStyle(fontSize: 72, fontWeight: FontWeight.bold)),
-                      if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: Color(0xFF9FB2D8))),
-                    ],
-                  ),
+              child: SizedBox(
+                width: 280,
+                height: 280,
+                child: Stack(
+                  children: [
+                    Center(
+                      child: GestureDetector(
+                        onTapDown: (d) => _lastTap = d.localPosition + const Offset(20, 20),
+                        onTap: _tap,
+                        child: Container(
+                          width: 240,
+                          height: 240,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const RadialGradient(colors: [Color(0xFF1B3566), navy2]),
+                            border: Border.all(color: gold, width: 3),
+                            boxShadow: [BoxShadow(color: gold.withOpacity(0.25), blurRadius: 24)],
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 18),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (zahra && !finished)
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(stages[stage].$1,
+                                        style: const TextStyle(fontSize: 26, color: gold, fontWeight: FontWeight.bold)),
+                                  ),
+                                if (finished)
+                                  const Text('تقبّل الله',
+                                      style: TextStyle(fontSize: 24, color: gold, fontWeight: FontWeight.bold)),
+                                Text(big, style: TextStyle(fontSize: zahra ? 64 : 72, fontWeight: FontWeight.bold)),
+                                if (!finished)
+                                  Text('من ${zahra ? stages[stage].$2 : 1000}',
+                                      style: const TextStyle(color: Color(0xFF9FB2D8))),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: AnimatedBuilder(
+                          animation: _c,
+                          builder: (context, _) {
+                            final t = _now();
+                            final fl = ((_flashUntil - t) / 600).clamp(0.0, 1.0).toDouble();
+                            final pr = (fl > 0 || vDone) ? 1.0 : vFilled / _limit;
+                            return CustomPaint(painter: RingPainter(pr, List.of(_dots), t, fl));
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

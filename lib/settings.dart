@@ -83,6 +83,18 @@ class SettingsPage extends StatelessWidget {
                     value: store.haptic,
                     onChanged: (_) => store.toggleHaptic(),
                   ),
+                  const Divider(height: 1),
+                  SwitchListTile(
+                    activeColor: gold,
+                    secondary: const Icon(Icons.blur_on, color: gold),
+                    title: const Text('تأثيرات السبحة'),
+                    subtitle: const Text('نقاط متوهجة تملأ الدائرة مع كل ضغطة'),
+                    value: store.p.getBool('fx') ?? true,
+                    onChanged: (v) {
+                      store.p.setBool('fx', v);
+                      store.refresh();
+                    },
+                  ),
                 ],
               ),
             ),
