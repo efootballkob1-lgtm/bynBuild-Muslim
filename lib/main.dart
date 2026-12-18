@@ -13,12 +13,6 @@ import 'library.dart';
 import 'onboarding.dart';
 import 'banner.dart';
 import 'mytasks.dart';
-import 'streak.dart';
-import 'tasbih_fx.dart';
-import 'stats.dart';
-import 'guard.dart';
-import 'names.dart';
-import 'prayer.dart';
 import 'notify.dart';
 
 const navy = Color(0xFF0B1730);
@@ -73,7 +67,6 @@ class Sounds {
   }
 
   static Future<void> wrong() => _fxPlay(_fx, 'wrong');
-  static Future<void> alarm() => _fxPlay(_fx, 'alarm');
   static Future<void> bannerIn() => _fxPlay(_ban, 'banner_in');
   static Future<void> bannerOut() => _fxPlay(_ban, 'banner_out');
 
@@ -114,12 +107,6 @@ class Store extends ChangeNotifier {
 
   bool get remind => p.getBool('remind') ?? true;
   int get remindHours => p.getInt('remindHours') ?? 2;
-
-  double get fontScale => p.getDouble('fs') ?? 1.0;
-  void setFontScale(double v) {
-    p.setDouble('fs', v);
-    notifyListeners();
-  }
 
   void setRemind(bool v) {
     p.setBool('remind', v);
@@ -162,29 +149,12 @@ class Store extends ChangeNotifier {
       return;
     }
     p.setInt(_k(s, d.id), c + 1);
-    Hist.add(1);
-    Streak.update(s);
     feedback(strong: c + 1 >= d.target);
-    notifyListeners();
-  }
-
-  void undoTaps(String s, List<String> ids) {
-    for (final id in ids) {
-      final c = count(s, id);
-      if (c > 1) {
-        p.setInt(_k(s, id), c - 1);
-      } else {
-        p.remove(_k(s, id));
-      }
-    }
-    Hist.add(-ids.length);
-    Streak.update(s);
     notifyListeners();
   }
 
   void resetItem(String s, String i) {
     p.remove(_k(s, i));
-    Streak.update(s);
     notifyListeners();
   }
 
@@ -192,7 +162,6 @@ class Store extends ChangeNotifier {
     for (final d in s.items) {
       p.remove(_k(s.id, d.id));
     }
-    Streak.update(s.id);
     notifyListeners();
   }
 
@@ -212,9 +181,6 @@ Future<void> main() async {
   await Sounds.init();
   store = Store(await SharedPreferences.getInstance());
   await Notifier.init();
-  migrateNames();
-  Hist.prune();
-  Notifier.syncPrayer();
   WidgetsBinding.instance.addObserver(_LifeObserver());
   final seen = store.p.getBool('onboarded') ?? false;
   runApp(App(home: seen ? const HomeGate() : const OnboardingPage()));
@@ -230,7 +196,6 @@ class _LifeObserver extends WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState s) {
     if (s == AppLifecycleState.resumed) {
       Notifier.clear();
-      Notifier.syncPrayer();
     } else if (s == AppLifecycleState.paused) {
       Notifier.sync();
     }
@@ -369,12 +334,8 @@ class HomePage extends StatelessWidget {
           _TileData(Icons.auto_stories, 'مكتبة الأدعية والأحاديث',
               '${store.doneCount(lib1) + store.doneCount(lib2)}/${lib1.items.length + lib2.items.length}',
               () => _open(context, const LibraryPage(), 'library')),
-          _TileData(Icons.auto_awesome, 'أسماء الله الحسنى', '99 اسمًا',
-              () => _open(context, const NamesPage(), 'names')),
-          _TileData(Icons.mosque, 'أوقات الصلاة', 'الفجر والغروب ومنتصف الليل',
-              () => _open(context, const PrayerTimesPage(), 'prayer')),
-          _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل وبيت',
-              () => _open(context, const MyTasksPage(), 'mytasks')),
+          _TileData(Icons.task_alt, 'المهام اليومية', 'دراسة وعمل',
+              () => _open(context, const MyTasksPage(), 'week')),
           _TileData(Icons.school, 'أكاديمية المؤمن', 'تعلّم واختبر',
               () => _open(context, const AcademyPage(), 'academy')),
           _TileData('beads', 'السبحة', 'عدّاد التسبيح',
@@ -449,12 +410,12 @@ class HomePage extends StatelessWidget {
                   padding: EdgeInsets.fromLTRB(4, 2, 4, 6),
                   child: Text('ابدأ بهذه الأسس ثم تدرّج', style: TextStyle(color: Color(0xFF9FB2D8), fontSize: 13)),
                 ),
-                _basic(context, Icons.foundation, 'حفظ أصول الدين', 'الأصول الخمسة', 'usul',
+                _basic(context, Icons.looks_one, 'حفظ أصول الدين', 'الأصول الخمسة', 'usul',
                     const LearnPage(topic: 'usul', title: 'أصول الدين الخمسة')),
-                _basic(context, Icons.account_tree, 'حفظ فروع الدين', 'الفروع العشرة', 'furu',
+                _basic(context, Icons.looks_two, 'حفظ فروع الدين', 'الفروع العشرة', 'furu',
                     const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
-                _basic(context, Icons.groups, 'الأئمة الاثنا عشر', 'الأسماء والترتيب', 'imams', const ImamsPage()),
-                _basic(context, Icons.self_improvement, 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
+                _basic(context, Icons.stars, 'الأئمة الاثنا عشر', 'الأسماء والترتيب', 'imams', const ImamsPage()),
+                _basic(context, 'rug', 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
               ],
             ),
           ),
@@ -602,11 +563,11 @@ class SectionPage extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('إعادة القسم'),
-        content: const Text('هل تريد إعادة هذا القسم إلى الصفر لهذا اليوم؟'),
+        title: const Text('تصفير العدّ'),
+        content: const Text('هل تريد تصفير عدّ هذا القسم لليوم؟'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('إعادة')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('تصفير')),
         ],
       ),
     );
@@ -624,13 +585,12 @@ class SectionPage extends StatelessWidget {
             title: Text(section.title),
             actions: [
               IconButton(onPressed: store.toggleSound, icon: Icon(store.sound ? Icons.volume_up : Icons.volume_off)),
-              IconButton(tooltip: 'إعادة القسم', onPressed: () => _confirmReset(context), icon: const Icon(Icons.sync)),
+              IconButton(onPressed: () => _confirmReset(context), icon: const Icon(Icons.restart_alt)),
             ],
           ),
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              if (streakIds.contains(section.id)) StreakBadge(section.id),
               if (allDone)
                 const Card(
                   child: Padding(
@@ -643,7 +603,7 @@ class SectionPage extends StatelessWidget {
               for (final d in section.items) DhikrCard(sectionId: section.id, d: d),
               Padding(
                 padding: const EdgeInsets.all(12),
-                child: Text('اضغط على الذكر للعدّ • اضغط مطولًا لتصفيره\n$_footer',
+                child: Text('اضغط على البطاقة للعدّ • اضغط مطولًا لتصفيرها\n$_footer',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 12, height: 1.6)),
               ),
@@ -655,85 +615,10 @@ class SectionPage extends StatelessWidget {
   }
 }
 
-class DhikrCard extends StatefulWidget {
+class DhikrCard extends StatelessWidget {
   const DhikrCard({super.key, required this.sectionId, required this.d});
   final String sectionId;
   final Dhikr d;
-
-  @override
-  State<DhikrCard> createState() => _DhikrCardState();
-}
-
-class _DhikrCardState extends State<DhikrCard> with SingleTickerProviderStateMixin {
-  final List<FxDot> _dots = [];
-  int _vFilled = -1, _lastCount = 0, _flashUntil = 0, _doneAt = 0;
-  Offset? _tapPos;
-  Size _size = Size.zero;
-  AnimationController? _ctl;
-
-  int _now() => DateTime.now().millisecondsSinceEpoch;
-
-  @override
-  void initState() {
-    super.initState();
-    if (widget.d.target > 1) {
-      _ctl = AnimationController(vsync: this, duration: const Duration(seconds: 1))..addListener(_onFrame);
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctl?.dispose();
-    super.dispose();
-  }
-
-  void _arrive() {
-    if (_vFilled >= widget.d.target) return;
-    _vFilled++;
-    if (_vFilled >= widget.d.target) {
-      _doneAt = _now();
-      _flashUntil = _doneAt + 1000;
-      if (_ctl != null && !_ctl!.isAnimating) _ctl!.repeat();
-    }
-  }
-
-  void _onFrame() {
-    final now = _now();
-    final n = _dots.where((x) => now - x.start >= x.dur).length;
-    if (n > 0) {
-      _dots.removeWhere((x) => now - x.start >= x.dur);
-      for (var i = 0; i < n; i++) {
-        _arrive();
-      }
-    }
-    if (_dots.isEmpty && now >= _flashUntil && _ctl!.isAnimating) _ctl!.stop();
-  }
-
-  void _spawn() {
-    if (_ctl == null || _size.isEmpty || _dots.length >= 12) {
-      _arrive();
-      return;
-    }
-    final rnd = math.Random();
-    final frac = ((_vFilled + _dots.length + 1) / widget.d.target).clamp(0.0, 1.0).toDouble();
-    final p3 = framePoint(_size, frac);
-    final p0 = _tapPos ?? Offset(_size.width / 2, _size.height / 2);
-    final v = p3 - p0;
-    final perp = Offset(-v.dy, v.dx) / (v.distance + 0.001);
-    final p1 = p0 + v * 0.33 + perp * (rnd.nextDouble() * 90 - 45);
-    final p2 = p0 + v * 0.66 + perp * (rnd.nextDouble() * 90 - 45);
-    _dots.add(FxDot(p0, p1, p2, p3, _now(), 1000 + rnd.nextInt(500), rnd.nextDouble() * 6.28));
-    if (!_ctl!.isAnimating) _ctl!.repeat();
-  }
-
-  void _onTap() {
-    final sid = widget.sectionId, d = widget.d;
-    if (Guard.tap(context, sid, item: d.id, onViolation: (ids) => store.undoTaps(sid, ids))) {
-      final before = store.count(sid, d.id);
-      store.tap(sid, d);
-      if (d.target > 1 && before < d.target && store.count(sid, d.id) > before) _spawn();
-    }
-  }
 
   Widget _meta(String label, String v) => Padding(
         padding: const EdgeInsets.only(top: 6),
@@ -742,108 +627,73 @@ class _DhikrCardState extends State<DhikrCard> with SingleTickerProviderStateMix
             TextSpan(text: '$label: ', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
             TextSpan(text: v),
           ]),
-          style: TextStyle(fontSize: 13 * store.fontScale, height: 1.6, color: const Color(0xFFC9D6F2)),
+          style: const TextStyle(fontSize: 13, height: 1.6, color: Color(0xFFC9D6F2)),
         ),
       );
 
   @override
   Widget build(BuildContext context) {
-    final sectionId = widget.sectionId, d = widget.d;
     final c = store.count(sectionId, d.id);
     final done = c >= d.target;
     final single = d.target == 1;
     final fav = store.isFav(sectionId, d.id);
-    if (!single) {
-      if (_vFilled < 0 || c < _lastCount) {
-        _dots.clear();
-        _vFilled = c.clamp(0, d.target).toInt();
-        _doneAt = 0;
-      }
-      _lastCount = c;
-    }
     return Card(
       color: done ? const Color(0xFF123B2E) : null,
       margin: const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTapDown: (t) => _tapPos = t.localPosition,
-        onTap: _onTap,
+        onTap: () => store.tap(sectionId, d),
         onLongPress: () => store.resetItem(sectionId, d.id),
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => store.toggleFav(sectionId, d.id),
-                      icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: gold),
-                    ),
-                  ),
-                  if (d.narrator.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(d.narrator,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                    ),
-                  Text(d.text, textAlign: TextAlign.center, style: TextStyle(fontSize: 21 * store.fontScale, height: 2)),
-                  const SizedBox(height: 8),
-                  if (d.meaning.isNotEmpty) _meta('المعنى', d.meaning),
-                  if (d.note.isNotEmpty) _meta('ملاحظة', d.note),
-                  if (d.source.isNotEmpty) _meta('المصدر', d.source),
-                  if (d.grade.isNotEmpty) _meta('التوثيق', d.grade),
-                  const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(done ? Icons.check_circle : Icons.touch_app, color: done ? green : gold, size: 22),
-                      const SizedBox(width: 8),
-                      Text(single ? (done ? 'تمّ' : 'اضغط عند الإتمام') : '$c / ${d.target}',
-                          style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
-                    ],
-                  ),
-                  if (!single) ...[
-                    const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: (c / d.target).clamp(0.0, 1.0),
-                        minHeight: 6,
-                        backgroundColor: Colors.white12,
-                        color: done ? green : gold,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (!single && _ctl != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: LayoutBuilder(
-                    builder: (context, cons) {
-                      _size = cons.biggest;
-                      return AnimatedBuilder(
-                        animation: _ctl!,
-                        builder: (context, _) {
-                          final t = _now();
-                          final fl = _doneAt == 0 ? 0.0 : ((_doneAt + 600 - t) / 600).clamp(0.0, 1.0).toDouble();
-                          final full = _vFilled >= d.target;
-                          final pr = full ? 1.0 : (_vFilled / d.target).clamp(0.0, 1.0).toDouble();
-                          final g = !full ? 0.0 : (_doneAt == 0 ? 1.0 : ((t - _doneAt) / 1000).clamp(0.0, 1.0).toDouble());
-                          return CustomPaint(size: cons.biggest, painter: FramePainter(pr, List.of(_dots), t, fl, g));
-                        },
-                      );
-                    },
-                  ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => store.toggleFav(sectionId, d.id),
+                  icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: gold),
                 ),
               ),
-          ],
+              if (d.narrator.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(d.narrator,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                ),
+              Text(d.text, textAlign: TextAlign.center, style: const TextStyle(fontSize: 21, height: 2)),
+              const SizedBox(height: 8),
+              if (d.meaning.isNotEmpty) _meta('المعنى', d.meaning),
+              if (d.note.isNotEmpty) _meta('ملاحظة', d.note),
+              if (d.source.isNotEmpty) _meta('المصدر', d.source),
+              if (d.grade.isNotEmpty) _meta('التوثيق', d.grade),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(done ? Icons.check_circle : Icons.touch_app, color: done ? green : gold, size: 22),
+                  const SizedBox(width: 8),
+                  Text(single ? (done ? 'تمّ' : 'اضغط عند الإتمام') : '$c / ${d.target}',
+                      style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
+                ],
+              ),
+              if (!single) ...[
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: (c / d.target).clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    color: done ? green : gold,
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
     );
@@ -861,11 +711,6 @@ class FavsPage extends StatelessWidget {
         final cards = <Widget>[];
         for (final k in store.favs) {
           final parts = k.split('|');
-          if (parts[0] == 'names') {
-            final ni = int.tryParse(parts[1].substring(1));
-            if (ni != null && ni >= 0 && ni < nameList.length) cards.add(NameFavCard(ni));
-            continue;
-          }
           final s = findSection(parts[0]);
           if (s == null) continue;
           for (final d in s.items) {
@@ -878,7 +723,7 @@ class FavsPage extends StatelessWidget {
               ? const Center(
                   child: Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('لم تضف شيئًا بعد. اضغط على ♡ في أي ذكر لحفظه هنا.',
+                    child: Text('لم تضف شيئًا بعد. اضغط على ♡ في أي بطاقة لحفظها هنا.',
                         textAlign: TextAlign.center, style: TextStyle(fontSize: 16)),
                   ),
                 )
@@ -895,7 +740,7 @@ class TasbihPage extends StatefulWidget {
   State<TasbihPage> createState() => _TasbihPageState();
 }
 
-class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateMixin {
+class _TasbihPageState extends State<TasbihPage> {
   static const stages = [
     ('اللَّهُ أَكْبَرُ', 34),
     ('الْحَمْدُ لِلَّهِ', 33),
@@ -904,107 +749,16 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
   bool zahra = true;
   int stage = 0, count = 0, total = 0;
 
-  // حالة الدائرة المرئية: تتأخر ثانية عن العدّ لأنها تمتلئ عند وصول النقاط
-  int vStage = 0, vFilled = 0, _flashUntil = 0;
-  final List<FxDot> _dots = [];
-  Offset? _lastTap;
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 1))
-    ..addListener(_onFrame);
-
-  int _now() => DateTime.now().millisecondsSinceEpoch;
-  int get _limit => zahra ? (vStage < stages.length ? stages[vStage].$2 : 1) : 1000;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  void _syncRing() {
-    _dots.clear();
-    vStage = zahra ? stage : 0;
-    vFilled = zahra ? count : total % 1000;
-  }
-
-  void _arrive() {
-    if (zahra && vStage >= stages.length) return;
-    vFilled++;
-    if (vFilled >= _limit) {
-      _flashUntil = _now() + 600;
-      if (zahra) vStage++;
-      vFilled = 0;
-      if (!_c.isAnimating) _c.repeat();
-    }
-  }
-
-  void _onFrame() {
-    final now = _now();
-    final done = _dots.where((d) => now - d.start >= d.dur).toList();
-    if (done.isNotEmpty) {
-      _dots.removeWhere((d) => now - d.start >= d.dur);
-      for (var i = 0; i < done.length; i++) {
-        _arrive();
-      }
-    }
-    if (_dots.isEmpty && now >= _flashUntil && _c.isAnimating) _c.stop();
-  }
-
-  void _spawn() {
-    if (_dots.length >= 12) {
-      _arrive();
-      return;
-    }
-    final rnd = math.Random();
-    final lim = _limit;
-    final frac = ((vFilled + _dots.length + 1) / lim).clamp(0.0, 1.0).toDouble();
-    final ang = -math.pi / 2 + 2 * math.pi * frac;
-    const c = Offset(140, 140);
-    final p3 = c + Offset(math.cos(ang), math.sin(ang)) * 132;
-    final p0 = _lastTap ?? c;
-    final d = p3 - p0;
-    final perp = Offset(-d.dy, d.dx) / (d.distance + 0.001);
-    final p1 = p0 + d * 0.33 + perp * (rnd.nextDouble() * 120 - 60);
-    final p2 = p0 + d * 0.66 + perp * (rnd.nextDouble() * 120 - 60);
-    _dots.add(FxDot(p0, p1, p2, p3, _now(), 1000 + rnd.nextInt(500), rnd.nextDouble() * 6.28));
-    if (!_c.isAnimating) _c.repeat();
-  }
-
   void _reset() => setState(() {
         stage = 0;
         count = 0;
         total = 0;
-        _syncRing();
       });
 
-  void _undo(int k) {
-    setState(() {
-      if (zahra) {
-        var c = count - k;
-        while (c < 0 && stage > 0) {
-          stage--;
-          c += stages[stage].$2;
-        }
-        count = c < 0 ? 0 : c;
-      } else {
-        total = total - k < 0 ? 0 : total - k;
-      }
-      _syncRing();
-    });
-  }
-
   void _tap() {
-    if (!Guard.tap(context, 'tasbih', onViolation: (items) {
-      _undo(items.length);
-      Hist.add(-items.length);
-    })) return;
-    Hist.add(1);
-    var counted = true;
     setState(() {
       if (zahra) {
-        if (stage >= stages.length) {
-          counted = false;
-          return;
-        }
+        if (stage >= stages.length) return;
         count++;
         final last = count >= stages[stage].$2;
         store.feedback(strong: last);
@@ -1017,21 +771,18 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
         store.feedback(strong: total % 33 == 0);
       }
     });
-    if (counted) _spawn();
   }
 
   @override
   Widget build(BuildContext context) {
     final finished = zahra && stage >= stages.length;
-    final now = _now();
-    final flash = ((_flashUntil - now) / 600).clamp(0.0, 1.0).toDouble();
-    final vDone = zahra && vStage >= stages.length;
-    final progress = (flash > 0 || vDone) ? 1.0 : vFilled / _limit;
+    final label = zahra ? (finished ? 'تقبّل الله' : stages[stage].$1) : 'عدّاد حر';
     final big = zahra ? (finished ? '✓' : '$count') : '$total';
+    final sub = zahra && !finished ? 'من ${stages[stage].$2}' : '';
     return Scaffold(
       appBar: AppBar(
         title: const Text('السبحة'),
-        actions: [IconButton(tooltip: 'إعادة', onPressed: _reset, icon: const Icon(Icons.sync))],
+        actions: [IconButton(onPressed: _reset, icon: const Icon(Icons.restart_alt))],
       ),
       body: Column(
         children: [
@@ -1046,7 +797,6 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
                   zahra = true;
                   stage = 0;
                   count = 0;
-                  _syncRing();
                 }),
               ),
               ChoiceChip(
@@ -1055,71 +805,33 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
                 onSelected: (_) => setState(() {
                   zahra = false;
                   total = 0;
-                  _syncRing();
                 }),
               ),
             ],
           ),
+          const SizedBox(height: 24),
+          Text(label, style: const TextStyle(fontSize: 30, color: gold, fontWeight: FontWeight.bold)),
           Expanded(
             child: Center(
-              child: SizedBox(
-                width: 280,
-                height: 280,
-                child: Stack(
-                  children: [
-                    Center(
-                      child: GestureDetector(
-                        onTapDown: (d) => _lastTap = d.localPosition + const Offset(20, 20),
-                        onTap: _tap,
-                        child: Container(
-                          width: 240,
-                          height: 240,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: const RadialGradient(colors: [Color(0xFF1B3566), navy2]),
-                            border: Border.all(color: gold, width: 3),
-                            boxShadow: [BoxShadow(color: gold.withOpacity(0.25), blurRadius: 24)],
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 18),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (zahra && !finished)
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(stages[stage].$1,
-                                        style: const TextStyle(fontSize: 26, color: gold, fontWeight: FontWeight.bold)),
-                                  ),
-                                if (finished)
-                                  const Text('تقبّل الله',
-                                      style: TextStyle(fontSize: 24, color: gold, fontWeight: FontWeight.bold)),
-                                Text(big, style: TextStyle(fontSize: zahra ? 64 : 72, fontWeight: FontWeight.bold)),
-                                if (!finished)
-                                  Text('من ${zahra ? stages[stage].$2 : 1000}',
-                                      style: const TextStyle(color: Color(0xFF9FB2D8))),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: AnimatedBuilder(
-                          animation: _c,
-                          builder: (context, _) {
-                            final t = _now();
-                            final fl = ((_flashUntil - t) / 600).clamp(0.0, 1.0).toDouble();
-                            final pr = (fl > 0 || vDone) ? 1.0 : vFilled / _limit;
-                            final g = vDone ? 1.0 : (fl > 0 ? 1 - fl : 0.0);
-                            return CustomPaint(painter: RingPainter(pr, List.of(_dots), t, fl, g));
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
+              child: GestureDetector(
+                onTap: _tap,
+                child: Container(
+                  width: 240,
+                  height: 240,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const RadialGradient(colors: [Color(0xFF1B3566), navy2]),
+                    border: Border.all(color: gold, width: 3),
+                    boxShadow: [BoxShadow(color: gold.withOpacity(0.25), blurRadius: 24)],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(big, style: const TextStyle(fontSize: 72, fontWeight: FontWeight.bold)),
+                      if (sub.isNotEmpty) Text(sub, style: const TextStyle(color: Color(0xFF9FB2D8))),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1227,40 +939,6 @@ class _HeaderClockState extends State<_HeaderClock> {
 
   String _two(int n) => n.toString().padLeft(2, '0');
 
-  void _months() {
-    final cur = toHijri(now).m - 1;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: navy2,
-      builder: (_) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(12),
-          children: [
-            const Padding(
-              padding: EdgeInsets.all(8),
-              child: Text('الأشهر الهجرية', style: TextStyle(color: gold, fontSize: 18, fontWeight: FontWeight.bold)),
-            ),
-            for (var i = 0; i < 12; i++)
-              ListTile(
-                dense: true,
-                leading: CircleAvatar(
-                  radius: 14,
-                  backgroundColor: i == cur ? gold : const Color(0xFF1B3566),
-                  foregroundColor: i == cur ? navy : null,
-                  child: Text('${i + 1}', style: const TextStyle(fontSize: 12)),
-                ),
-                title: Text(hijriMonths[i],
-                    style: TextStyle(
-                        fontWeight: i == cur ? FontWeight.bold : FontWeight.normal, color: i == cur ? gold : null)),
-                trailing: i == cur ? const Text('الحالي', style: TextStyle(color: gold, fontSize: 12)) : null,
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final h = toHijri(now);
@@ -1280,34 +958,8 @@ class _HeaderClockState extends State<_HeaderClock> {
             Text(ampm, style: const TextStyle(fontSize: 18, color: gold)),
           ],
         ),
-        InkWell(
-          onTap: _months,
-          borderRadius: BorderRadius.circular(12),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${weekDays[now.weekday - 1]} ${h.d} ',
-                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: gold.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: gold.withOpacity(0.6)),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Text(hijriMonths[h.m - 1],
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: gold)),
-                    const Icon(Icons.expand_more, color: gold, size: 18),
-                  ]),
-                ),
-                Text(' ${h.y} هـ', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              ],
-            ),
-          ),
-        ),
+        Text('${weekDays[now.weekday - 1]} ${h.d} ${hijriMonths[h.m - 1]} ${h.y} هـ',
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
         Text('${now.day}/${now.month}/${now.year} م  •  تقويم حسابي قد يختلف يومًا عن الرؤية',
             style: TextStyle(color: dim, fontSize: 12)),
       ],

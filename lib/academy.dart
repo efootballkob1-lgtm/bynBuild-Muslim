@@ -2,7 +2,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'main.dart';
-import 'streak.dart';
 
 final _r = Random();
 
@@ -164,15 +163,7 @@ class QuizButton extends StatelessWidget {
       builder: (context, _) {
         final rank = rankOf(topic);
         final stage = rank >= 5 ? 5 : rank + 1;
-        return Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: green.withOpacity(0.10),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: gold, width: 1.5),
-          ),
-          child: Column(
+        return Column(
           children: [
             Text('مستواك: ${ranks[rank]}', style: TextStyle(color: rankColors[rank], fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
@@ -194,7 +185,7 @@ class QuizButton extends StatelessWidget {
             Text('اجتز المرحلة بـ $passScore إجابات صحيحة من 5 لتنال الجائزة التالية',
                 style: const TextStyle(color: Color(0xFF9FB2D8), fontSize: 12)),
           ],
-       ));
+        );
       },
     );
   }
@@ -425,13 +416,13 @@ class AcademyPage extends StatelessWidget {
               child: Text('تعلّم دينك، افهم عقيدتك، واعرف سيرة أهل بيت نبيك عليهم أفضل الصلاة والسلام',
                   textAlign: TextAlign.center, style: TextStyle(color: gold, fontSize: 15, height: 1.7)),
             ),
-            _card(context, Icons.foundation, 'أصول الدين الخمسة', 'تعلّم ثم اختبر نفسك', 'usul',
+            _card(context, Icons.looks_one, 'أصول الدين الخمسة', 'تعلّم ثم اختبر نفسك', 'usul',
                 const LearnPage(topic: 'usul', title: 'أصول الدين الخمسة')),
-            _card(context, Icons.account_tree, 'فروع الدين العشرة', 'تعلّم ثم اختبر نفسك', 'furu',
+            _card(context, Icons.looks_two, 'فروع الدين العشرة', 'تعلّم ثم اختبر نفسك', 'furu',
                 const LearnPage(topic: 'furu', title: 'فروع الدين العشرة')),
-            _card(context, Icons.groups, 'الأئمة الاثني عشر', 'الأسماء والترتيب والآباء', 'imams',
+            _card(context, Icons.stars, 'الأئمة الاثني عشر', 'الأسماء والترتيب والآباء', 'imams',
                 const ImamsPage()),
-            _card(context, Icons.self_improvement, 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
+            _card(context, 'rug', 'كيفية الصلاة', 'الخطوات وعدد الركعات', 'salah', const PrayerPage()),
             _card(context, Icons.checklist, 'مهام العبادة اليومية', 'قائمة تنجزها كل يوم', null, const TasksPage()),
             const Padding(
               padding: EdgeInsets.all(12),
@@ -458,7 +449,6 @@ class LearnPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          QuizButton(topic: topic, title: title),
           for (var i = 0; i < list.length; i++)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 6),
@@ -481,6 +471,8 @@ class LearnPage extends StatelessWidget {
                 ),
               ),
             ),
+          const SizedBox(height: 8),
+          QuizButton(topic: topic, title: title),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(_note,
@@ -509,12 +501,11 @@ class _ImamsPageState extends State<ImamsPage> {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          QuizButton(topic: 'imams', title: 'الأئمة الاثني عشر'),
           SwitchListTile(
             value: hide,
             activeColor: green,
             title: const Text('وضع التسميع'),
-            subtitle: const Text('أخفِ الأسماء واضغط على الاسم لتكشف الجواب'),
+            subtitle: const Text('أخفِ الأسماء واضغط على البطاقة لتكشف الجواب'),
             onChanged: (v) => setState(() {
               hide = v;
               shown.clear();
@@ -553,6 +544,8 @@ class _ImamsPageState extends State<ImamsPage> {
                 ),
               ),
             ),
+          const SizedBox(height: 8),
+          QuizButton(topic: 'imams', title: 'الأئمة الاثني عشر'),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(
@@ -795,28 +788,10 @@ class _TasksPageState extends State<TasksPage> {
       builder: (context, _) {
         final done = [for (var i = 0; i < dailyTasks.length; i++) if (store.p.getBool(_k(i)) ?? false) i].length;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('مهام العبادة اليومية'),
-            actions: [
-              IconButton(
-                tooltip: 'إعادة القسم',
-                icon: const Icon(Icons.sync),
-                onPressed: () async {
-                  if (await confirmReset(context, 'هل تريد إعادة مهام العبادة لهذا اليوم إلى الصفر؟')) {
-                    for (var i = 0; i < dailyTasks.length; i++) {
-                      store.p.remove(_k(i));
-                    }
-                    Streak.update('tasks');
-                    store.refresh();
-                  }
-                },
-              ),
-            ],
-          ),
+          appBar: AppBar(title: const Text('مهام العبادة اليومية')),
           body: ListView(
             padding: const EdgeInsets.all(12),
             children: [
-              const StreakBadge('tasks'),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
@@ -836,7 +811,6 @@ class _TasksPageState extends State<TasksPage> {
                     title: Text(dailyTasks[i], style: const TextStyle(fontSize: 16)),
                     onChanged: (v) {
                       store.p.setBool(_k(i), v ?? false);
-                      Streak.update('tasks');
                       if (v == true) store.feedback(strong: true);
                       store.refresh();
                     },
@@ -886,7 +860,6 @@ class PrayerPage extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(12),
         children: [
-          QuizButton(topic: 'salah', title: 'كيفية الصلاة'),
           for (var i = 0; i < prayerSteps.length; i++)
             Card(
               margin: const EdgeInsets.symmetric(vertical: 6),
@@ -929,6 +902,8 @@ class PrayerPage extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 8),
+          QuizButton(topic: 'salah', title: 'كيفية الصلاة'),
           const Padding(
             padding: EdgeInsets.all(12),
             child: Text(

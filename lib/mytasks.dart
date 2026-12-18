@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'main.dart';
-import 'streak.dart';
 
 const _sep = '\u0001';
 const taskCats = <(String, IconData)>[
@@ -72,23 +71,7 @@ class MyTasksPage extends StatelessWidget {
         final l = MyTasks.all();
         final done = l.where((t) => t.done).length;
         return Scaffold(
-          appBar: AppBar(
-            title: const Text('المهام اليومية'),
-            actions: [
-              IconButton(
-                tooltip: 'إعادة القسم',
-                icon: const Icon(Icons.sync),
-                onPressed: () async {
-                  if (await confirmReset(context, 'هل تريد إعادة علامات الإنجاز لهذا اليوم إلى الصفر؟ لن تُحذف مهامك.')) {
-                    for (final t in MyTasks.all()) {
-                      store.p.remove('mt|${todayKey()}|${t.id}');
-                    }
-                    store.refresh();
-                  }
-                },
-              ),
-            ],
-          ),
+          appBar: AppBar(title: const Text('المهام اليومية')),
           floatingActionButton: FloatingActionButton.extended(
             backgroundColor: gold,
             foregroundColor: navy,
@@ -188,10 +171,9 @@ class _AddSheetState extends State<_AddSheet> {
           TextField(
             controller: _c,
             autofocus: true,
-            maxLength: 300,
-            minLines: 1,
-            maxLines: 5,
-            keyboardType: TextInputType.multiline,
+            maxLength: 80,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _submit(),
             decoration: const InputDecoration(hintText: 'اكتب المهمة', border: OutlineInputBorder()),
           ),
           Wrap(
