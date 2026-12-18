@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'main.dart';
 
 const _starts = ['st|', 'h|', 'hs|', 'my|', 'pt|', 'np|', 'me|', 'nm|'];
-const _exact = ['favs', 'fs', 'sound', 'haptic', 'remind', 'remindHours', 'nick', 'fx'];
+const _exact = ['favs', 'fs', 'sound', 'haptic', 'remind', 'remindHours', 'nick'];
 
 bool _ok(String k) => _exact.contains(k) || _starts.any(k.startsWith);
 

@@ -655,10 +655,85 @@ class SectionPage extends StatelessWidget {
   }
 }
 
-class DhikrCard extends StatelessWidget {
+class DhikrCard extends StatefulWidget {
   const DhikrCard({super.key, required this.sectionId, required this.d});
   final String sectionId;
   final Dhikr d;
+
+  @override
+  State<DhikrCard> createState() => _DhikrCardState();
+}
+
+class _DhikrCardState extends State<DhikrCard> with SingleTickerProviderStateMixin {
+  final List<FxDot> _dots = [];
+  int _vFilled = -1, _lastCount = 0, _flashUntil = 0, _doneAt = 0;
+  Offset? _tapPos;
+  Size _size = Size.zero;
+  AnimationController? _ctl;
+
+  int _now() => DateTime.now().millisecondsSinceEpoch;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.d.target > 1) {
+      _ctl = AnimationController(vsync: this, duration: const Duration(seconds: 1))..addListener(_onFrame);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctl?.dispose();
+    super.dispose();
+  }
+
+  void _arrive() {
+    if (_vFilled >= widget.d.target) return;
+    _vFilled++;
+    if (_vFilled >= widget.d.target) {
+      _doneAt = _now();
+      _flashUntil = _doneAt + 1000;
+      if (_ctl != null && !_ctl!.isAnimating) _ctl!.repeat();
+    }
+  }
+
+  void _onFrame() {
+    final now = _now();
+    final n = _dots.where((x) => now - x.start >= x.dur).length;
+    if (n > 0) {
+      _dots.removeWhere((x) => now - x.start >= x.dur);
+      for (var i = 0; i < n; i++) {
+        _arrive();
+      }
+    }
+    if (_dots.isEmpty && now >= _flashUntil && _ctl!.isAnimating) _ctl!.stop();
+  }
+
+  void _spawn() {
+    if (_ctl == null || _size.isEmpty || _dots.length >= 12) {
+      _arrive();
+      return;
+    }
+    final rnd = math.Random();
+    final frac = ((_vFilled + _dots.length + 1) / widget.d.target).clamp(0.0, 1.0).toDouble();
+    final p3 = framePoint(_size, frac);
+    final p0 = _tapPos ?? Offset(_size.width / 2, _size.height / 2);
+    final v = p3 - p0;
+    final perp = Offset(-v.dy, v.dx) / (v.distance + 0.001);
+    final p1 = p0 + v * 0.33 + perp * (rnd.nextDouble() * 90 - 45);
+    final p2 = p0 + v * 0.66 + perp * (rnd.nextDouble() * 90 - 45);
+    _dots.add(FxDot(p0, p1, p2, p3, _now(), 1000 + rnd.nextInt(500), rnd.nextDouble() * 6.28));
+    if (!_ctl!.isAnimating) _ctl!.repeat();
+  }
+
+  void _onTap() {
+    final sid = widget.sectionId, d = widget.d;
+    if (Guard.tap(context, sid, item: d.id, onViolation: (ids) => store.undoTaps(sid, ids))) {
+      final before = store.count(sid, d.id);
+      store.tap(sid, d);
+      if (d.target > 1 && before < d.target && store.count(sid, d.id) > before) _spawn();
+    }
+  }
 
   Widget _meta(String label, String v) => Padding(
         padding: const EdgeInsets.only(top: 6),
@@ -673,71 +748,102 @@ class DhikrCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sectionId = widget.sectionId, d = widget.d;
     final c = store.count(sectionId, d.id);
     final done = c >= d.target;
     final single = d.target == 1;
     final fav = store.isFav(sectionId, d.id);
+    if (!single) {
+      if (_vFilled < 0 || c < _lastCount) {
+        _dots.clear();
+        _vFilled = c.clamp(0, d.target).toInt();
+        _doneAt = 0;
+      }
+      _lastCount = c;
+    }
     return Card(
       color: done ? const Color(0xFF123B2E) : null,
       margin: const EdgeInsets.symmetric(vertical: 6),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () {
-          if (Guard.tap(context, sectionId, item: d.id, onViolation: (ids) => store.undoTaps(sectionId, ids))) {
-            store.tap(sectionId, d);
-          }
-        },
+        onTapDown: (t) => _tapPos = t.localPosition,
+        onTap: _onTap,
         onLongPress: () => store.resetItem(sectionId, d.id),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Align(
-                alignment: AlignmentDirectional.centerEnd,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => store.toggleFav(sectionId, d.id),
-                  icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: gold),
-                ),
-              ),
-              if (d.narrator.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(d.narrator,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
-                ),
-              Text(d.text, textAlign: TextAlign.center, style: TextStyle(fontSize: 21 * store.fontScale, height: 2)),
-              const SizedBox(height: 8),
-              if (d.meaning.isNotEmpty) _meta('المعنى', d.meaning),
-              if (d.note.isNotEmpty) _meta('ملاحظة', d.note),
-              if (d.source.isNotEmpty) _meta('المصدر', d.source),
-              if (d.grade.isNotEmpty) _meta('التوثيق', d.grade),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(done ? Icons.check_circle : Icons.touch_app, color: done ? green : gold, size: 22),
-                  const SizedBox(width: 8),
-                  Text(single ? (done ? 'تمّ' : 'اضغط عند الإتمام') : '$c / ${d.target}',
-                      style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
+                  Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => store.toggleFav(sectionId, d.id),
+                      icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: gold),
+                    ),
+                  ),
+                  if (d.narrator.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(d.narrator,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+                    ),
+                  Text(d.text, textAlign: TextAlign.center, style: TextStyle(fontSize: 21 * store.fontScale, height: 2)),
+                  const SizedBox(height: 8),
+                  if (d.meaning.isNotEmpty) _meta('المعنى', d.meaning),
+                  if (d.note.isNotEmpty) _meta('ملاحظة', d.note),
+                  if (d.source.isNotEmpty) _meta('المصدر', d.source),
+                  if (d.grade.isNotEmpty) _meta('التوثيق', d.grade),
+                  const SizedBox(height: 12),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(done ? Icons.check_circle : Icons.touch_app, color: done ? green : gold, size: 22),
+                      const SizedBox(width: 8),
+                      Text(single ? (done ? 'تمّ' : 'اضغط عند الإتمام') : '$c / ${d.target}',
+                          style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 18)),
+                    ],
+                  ),
+                  if (!single) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: (c / d.target).clamp(0.0, 1.0),
+                        minHeight: 6,
+                        backgroundColor: Colors.white12,
+                        color: done ? green : gold,
+                      ),
+                    ),
+                  ],
                 ],
               ),
-              if (!single) ...[
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: (c / d.target).clamp(0.0, 1.0),
-                    minHeight: 6,
-                    backgroundColor: Colors.white12,
-                    color: done ? green : gold,
+            ),
+            if (!single && _ctl != null)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: LayoutBuilder(
+                    builder: (context, cons) {
+                      _size = cons.biggest;
+                      return AnimatedBuilder(
+                        animation: _ctl!,
+                        builder: (context, _) {
+                          final t = _now();
+                          final fl = _doneAt == 0 ? 0.0 : ((_doneAt + 600 - t) / 600).clamp(0.0, 1.0).toDouble();
+                          final full = _vFilled >= d.target;
+                          final pr = full ? 1.0 : (_vFilled / d.target).clamp(0.0, 1.0).toDouble();
+                          final g = !full ? 0.0 : (_doneAt == 0 ? 1.0 : ((t - _doneAt) / 1000).clamp(0.0, 1.0).toDouble());
+                          return CustomPaint(size: cons.biggest, painter: FramePainter(pr, List.of(_dots), t, fl, g));
+                        },
+                      );
+                    },
                   ),
                 ),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -806,7 +912,6 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
     ..addListener(_onFrame);
 
   int _now() => DateTime.now().millisecondsSinceEpoch;
-  bool get _fx => store.p.getBool('fx') ?? true;
   int get _limit => zahra ? (vStage < stages.length ? stages[vStage].$2 : 1) : 1000;
 
   @override
@@ -845,7 +950,7 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
   }
 
   void _spawn() {
-    if (!_fx || _dots.length >= 12) {
+    if (_dots.length >= 12) {
       _arrive();
       return;
     }
@@ -1008,7 +1113,8 @@ class _TasbihPageState extends State<TasbihPage> with SingleTickerProviderStateM
                             final t = _now();
                             final fl = ((_flashUntil - t) / 600).clamp(0.0, 1.0).toDouble();
                             final pr = (fl > 0 || vDone) ? 1.0 : vFilled / _limit;
-                            return CustomPaint(painter: RingPainter(pr, List.of(_dots), t, fl));
+                            final g = vDone ? 1.0 : (fl > 0 ? 1 - fl : 0.0);
+                            return CustomPaint(painter: RingPainter(pr, List.of(_dots), t, fl, g));
                           },
                         ),
                       ),
