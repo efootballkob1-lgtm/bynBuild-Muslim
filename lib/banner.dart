@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'main.dart';
 import 'academy.dart';
+import 'streak.dart';
 
 bool _bannerShown = false;
 
@@ -119,7 +120,7 @@ class _TaskBannerState extends State<_TaskBanner> with SingleTickerProviderState
                               Text(all ? 'أتممت مهام اليوم، تقبّل الله' : 'مهام العبادة اليوم: $done من $total',
                                   style: const TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 15)),
                               const SizedBox(height: 2),
-                              Text(all ? 'اضغط لعرض المهام' : 'التالي: $next',
+                              Text((all ? 'اضغط لعرض المهام' : 'التالي: $next') + (Streak.value('tasks') > 0 ? '  •  سلسلة ${daysText(Streak.value('tasks'))}' : ''),
                                   maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13)),
                             ],
                           ),
